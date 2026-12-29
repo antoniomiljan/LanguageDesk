@@ -239,6 +239,7 @@ def spread(table, src):
         if len(keys) == 1:
             out[next(iter(keys))] += n
             continue
+        keys = sorted(keys)    # sets change order every run: sorted, so the sums (and the build) are the same each time
         weight = {k: base[k] + (n * (0.5 if k[1] in FUNCTION else 0.1) if k[0].lower() == form.lower() else 0) + 1 for k in keys}
         if form.islower() and {k[1] == 'noun' for k in keys} == {True, False}:
             c = capital_share(form)
@@ -253,7 +254,7 @@ def spread(table, src):
 # Half of each, as shares of their totals.
 sub, tt = spread(lower_of, freq), spread(form_of, tat)
 ns, nt = sum(sub.values()), sum(tt.values())
-count = Counter({k: sub[k] / ns + tt[k] / nt for k in set(sub) | set(tt)})
+count = Counter({k: sub[k] / ns + tt[k] / nt for k in sorted(set(sub) | set(tt))})
 # separable verbs are mostly split in speech (steht … auf), and the split forms count for stehen: make up for it
 for key in count:
     if key[1] == 'verb' and lemmas[key].get('sep'):
