@@ -51,7 +51,7 @@ namespace LanguageDeskSetup
             {
                 Log("couldn't read the release list: " + e);
                 if (!silent)
-                    MessageBox.Show($"Setup couldn't get the list of languages from\n{installer.Source}\n\n{e.Message}\n\nCheck the internet connection and try again.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show($"Setup couldn't get the list of languages from\n{installer.Source}\n\n{e.Message}", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return 1;
             }
             finally { try { Directory.Delete(tmp, true); } catch { } }

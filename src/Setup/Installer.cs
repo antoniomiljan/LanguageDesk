@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -77,31 +78,55 @@ namespace LanguageDeskSetup
         {
             if (!IsWeb)
             {
-                File.Copy(Path.Combine(Source, file), dest, true);
+                var from = Path.Combine(Source, file);
+                if (!File.Exists(from))
+                    throw new DownloadException($"{file} isn't in that folder.");
+                File.Copy(from, dest, true);
                 return;
             }
-            using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) })
+            try
             {
-                http.DefaultRequestHeaders.UserAgent.ParseAdd("LanguageDesk-Setup/" + typeof(Installer).Assembly.GetName().Version.ToString(3));
-                using (var r = await http.GetAsync(Source + file, HttpCompletionOption.ResponseHeadersRead))
+                using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) })
                 {
-                    r.EnsureSuccessStatusCode();
-                    using (var from = await r.Content.ReadAsStreamAsync())
-                    using (var to = File.Create(dest))
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd("LanguageDesk-Setup/" + typeof(Installer).Assembly.GetName().Version.ToString(3));
+                    using (var r = await http.GetAsync(Source + file, HttpCompletionOption.ResponseHeadersRead))
                     {
-                        var buf = new byte[1 << 16];
-                        long total = 0;
-                        int n;
-                        while ((n = await from.ReadAsync(buf, 0, buf.Length)) > 0)
+                        if (r.StatusCode == HttpStatusCode.NotFound)
+                            throw new DownloadException((file == "packs.json" ? "No release is published at that address, or it has moved."
+                                : $"{file} is missing from that release.") + " Get Setup.exe again from the LanguageDesk releases page.");
+                        if (!r.IsSuccessStatusCode)
+                            throw new DownloadException($"The download server answered {(int)r.StatusCode} {r.ReasonPhrase}. Try again later.");
+                        using (var from = await r.Content.ReadAsStreamAsync())
+                        using (var to = File.Create(dest))
                         {
-                            await to.WriteAsync(buf, 0, n);
-                            total += n;
-                            got?.Invoke(total);
+                            var buf = new byte[1 << 16];
+                            long total = 0;
+                            int n;
+                            while ((n = await Read(from, buf)) > 0)
+                            {
+                                await to.WriteAsync(buf, 0, n);
+                                total += n;
+                                got?.Invoke(total);
+                            }
                         }
                     }
                 }
             }
+            catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException)
+            {
+                throw Offline(e);
+            }
         }
+
+        // only the network side: a full disk while writing must not read as a lost connection
+        async Task<int> Read(Stream from, byte[] buf)
+        {
+            try { return await from.ReadAsync(buf, 0, buf.Length); }
+            catch (IOException e) { throw Offline(e); }
+        }
+
+        Exception Offline(Exception e) =>
+            new DownloadException($"Setup couldn't reach {new Uri(Source).Host}. Check the internet connection and try again.", e);
 
         public static string Sha256(string file)
         {
@@ -363,5 +388,11 @@ namespace LanguageDeskSetup
             Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
             Registry.CurrentUser.DeleteSubKeyTree(AppKey, false);
         }
+    }
+
+    // a download problem, worded for the person running Setup
+    public class DownloadException : Exception
+    {
+        public DownloadException(string message, Exception inner = null) : base(message, inner) { }
     }
 }

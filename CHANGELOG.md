@@ -14,6 +14,8 @@ What's new in each release of LanguageDesk. A release's notes on GitHub are its 
   desk you had open, even if Setup fails partway. Before, the desk closed and stayed closed.
 - Right-clicking a desk no longer opens the browser's menu (Back, Refresh, Save as, Print). Text boxes keep a menu
   with only Cut, Copy, Paste and Select all.
+- Setup's download errors say what went wrong: no release at that address (or a file missing from it), the server
+  having a problem, or no connection. Before, every one of them said to check the internet connection.
 - Uninstalling no longer leaves an empty LanguageDesk folder behind when a browser that a desk link opened is still
   running.
 - German: 42 of the rarer C1 words swapped places with a neighbour in the learning order.
