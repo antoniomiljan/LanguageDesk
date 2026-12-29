@@ -28,4 +28,4 @@ pack "$file" data.txt $files
 pack "$src" sources.txt $(ls build/dict/* | grep -v hanzi-writer.min.js)
 echo
 echo "Upload them (a pre-release, so it never counts as the latest LanguageDesk release), then commit build/data.txt and build/sources.txt:"
-echo "  gh release create $tag dist/$file dist/$src --repo $repo --prerelease --title \"Data $tag\" --notes \"Word data and speech model for the release builds, and the sources the word data is made from (build/data-bundle.sh).\""
+echo "  gh release create $tag dist/$file dist/$src --repo $repo --prerelease --title \"Data ${tag#data-}\" --notes \"Word data and speech model for the release builds, and the sources the word data is made from (build/data-bundle.sh).\""
