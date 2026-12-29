@@ -2,7 +2,7 @@
 
 What's new in each release of LanguageDesk. A release's notes on GitHub are its section here.
 
-## Unreleased
+## 0.3.8 (2026-12-29)
 
 - Your progress is now saved by word rather than by the word's place in the list, so later updates to the word lists
   keep it with the right words. Progress from 0.3.7 carries over by itself. Once you've run this version, don't go

@@ -109,7 +109,7 @@ jobs:
           if [ "$SIGN" = true ]; then
             printf '\nFree code signing provided by SignPath.io, certificate by SignPath Foundation.\n' >> release-notes.md
           else
-            printf '\nNot signed yet: Windows may say "Windows protected your PC" (More info, then Run anyway).\n' >> release-notes.md
+            printf '\nNot signed yet: Edge may warn about the download and Windows may say "Windows protected your PC"; the README'"'"'s Install section shows the way past both.\n' >> release-notes.md
           fi
           gh release create "$GITHUB_REF_NAME" dist/public/* --draft --verify-tag \
             --title "LanguageDesk ${GITHUB_REF_NAME#v}" --notes-file release-notes.md
