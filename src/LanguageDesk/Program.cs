@@ -14,6 +14,9 @@ static class Program
     static int Main(string[] args)
     {
         bool Has(string a) => args.Contains(a, StringComparer.OrdinalIgnoreCase);
+        // programs it starts (the browser for a link) inherit this folder; left at the install folder, one still running
+        // would keep uninstall from removing it
+        try { Directory.SetCurrentDirectory(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)); } catch { }
         using var single = new Mutex(true, @"Local\LanguageDesk", out var first);
         if (Has("/quit"))
         {
