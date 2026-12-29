@@ -28,7 +28,8 @@ static class Program
         }
         if (!first)
         {
-            if (!Has("/startup"))
+            // /sync comes from Setup or dev-sync restarting it: one already running needs nothing
+            if (!Has("/startup") && !Has("/sync"))
                 Tell(ShowPickerMessage);
             return 0;
         }

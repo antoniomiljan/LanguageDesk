@@ -138,6 +138,7 @@ namespace LanguageDeskSetup
         // ---------- install or update ----------
         public async Task Install(string dir, ICollection<string> packs, bool speech, bool startup)
         {
+            WasRunning = false;     // a second try in the same window, after a failed one that had started it again
             var parts = new List<Part> { Manifest.Core, Manifest.Runtime };
             parts.AddRange(Manifest.Packs.Where(p => packs.Contains(p.Code)));
             if (speech && Manifest.Speech != null)
