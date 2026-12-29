@@ -2,6 +2,8 @@
   <PropertyGroup>
     <Version>0.3.7</Version>
     <Product>LanguageDesk</Product>
+    <!-- product version is the plain version (no +commit): SignPath checks it against the release version -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>the LanguageDesk contributors</Authors>
     <Copyright>MIT licence</Copyright>
     <LangVersion>latest</LangVersion>

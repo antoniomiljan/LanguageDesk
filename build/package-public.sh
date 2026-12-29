@@ -12,7 +12,8 @@ set -e
 cd "$(dirname "$0")/.."
 # zip stores file times in local time: UTC everywhere, so this PC and GitHub's runner make the same bytes
 export TZ=UTC
-bash build/build-app.sh
+# PREBUILT=1: use build/out/ as it is (the release workflow puts the signed exes there first)
+[ -n "${PREBUILT:-}" ] || bash build/build-app.sh
 out=dist/public
 rm -rf "$out" && mkdir -p "$out"
 stage=$(mktemp -d)

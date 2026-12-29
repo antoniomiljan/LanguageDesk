@@ -57,9 +57,25 @@ already include. LanguageDesk brings its own .NET runtime.
 ## Privacy
 
 Your progress, settings and recordings stay on your PC (`%LOCALAPPDATA%\LanguageDesk`). The speaking check runs
-offline. The only things that go online are the update check, which reads one small file from this project's
-GitHub releases once a day (tray menu → **Check for updates** turns it off), and Microsoft's online speech
-recognition, but only if you switch to it in the desk's settings.
+offline. The only things that go online are Setup's downloads of the parts you pick, the update check, which
+reads one small file from this project's GitHub releases once a day (tray menu → **Check for updates** turns it
+off), and Microsoft's online speech recognition, but only if you switch to it in the desk's settings.
+
+## Code signing policy
+
+Releases are to be signed with free code signing from [SignPath.io](https://about.signpath.io), with a certificate
+by [SignPath Foundation](https://signpath.org); the application is pending, and until it's approved the programs
+are unsigned. Only `LanguageDesk.exe`, `LanguageDesk.dll` and `Setup.exe`, built from this repository by
+[GitHub Actions](.github/workflows/release.yml), are signed, and each release's signing is approved by hand.
+
+- Committers and reviewers: [antoniomiljan](https://github.com/antoniomiljan)
+- Approvers: [antoniomiljan](https://github.com/antoniomiljan)
+
+Privacy: this program will not transfer any information to other networked systems unless specifically requested
+by the user or the person installing or operating it. The requests it makes are the ones listed under
+[Privacy](#privacy): the daily update check and the downloads Setup makes (from this project's GitHub releases),
+and Microsoft's online speech recognition if you switch to it
+([Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement)).
 
 ## Building from source
 

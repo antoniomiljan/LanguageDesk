@@ -3,6 +3,13 @@ name: Release
 # A tag v<version> (matching src/Directory.Build.props) builds everything and makes a draft release with
 # Setup.exe, the zips, packs.json and SHA256SUMS.txt; check it and press Publish on GitHub.
 # Run by hand (Actions -> Release -> Run workflow) it only builds, and keeps the files as a downloadable artifact.
+#
+# Signing (SignPath Foundation): once the repository variable SIGNPATH_ORGANIZATION_ID is set, LanguageDesk.exe,
+# LanguageDesk.dll and Setup.exe are sent to SignPath before packaging, and the run waits until an approver
+# approves the request on signpath.io (within about 5 hours). Without it, or in a hand-started run, the steps
+# are skipped and the build is unsigned.
+# Needs: secret SIGNPATH_API_TOKEN; variables SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG,
+# SIGNPATH_SIGNING_POLICY_SLUG (release-signing or test-signing); build/signpath/artifact-configuration.xml in SignPath.
 on:
   push:
     tags: ['v*']
@@ -10,11 +17,17 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   build:
-    # The .NET SDK builds the Windows programs on Linux too (EnableWindowsTargeting), as on the dev PC
+    # The .NET SDK builds the Windows programs on Linux too (EnableWindowsTargeting), as on the dev PC.
+    # GitHub-hosted, which SignPath requires for open-source signing.
     runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      # only tagged releases are signed; a hand-started run builds unsigned
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && github.ref_type == 'tag' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -26,16 +39,56 @@ jobs:
       - name: Word data and speech model (build/data.txt)
         run: bash build/fetch-data.sh
 
-      - name: Tag matches the version
-        if: github.ref_type == 'tag'
+      - name: Version
+        id: version
         run: |
           v=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Directory.Build.props)
-          if [ "$GITHUB_REF_NAME" != "v$v" ]; then
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
             echo "::error::tag $GITHUB_REF_NAME but src/Directory.Build.props says $v"; exit 1
           fi
 
-      - name: Build
-        run: bash build/package-public.sh
+      - name: Build the programs
+        run: bash build/build-app.sh
+
+      - name: Programs to sign
+        if: env.SIGN == 'true'
+        run: |
+          mkdir unsigned
+          cp build/out/app/LanguageDesk.exe build/out/app/LanguageDesk.dll build/out/Setup.exe unsigned/
+
+      - uses: actions/upload-artifact@v4
+        if: env.SIGN == 'true'
+        id: unsigned
+        with:
+          name: unsigned-programs
+          path: unsigned/
+          retention-days: 1
+
+      - name: Sign (waits for approval on signpath.io)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion: true
+          # GitHub ends a job after 6 hours: approve within about 5
+          wait-for-completion-timeout-in-seconds: 18000
+          output-artifact-directory: signed
+
+      - name: Signed programs in place
+        if: env.SIGN == 'true'
+        run: |
+          cp signed/LanguageDesk.exe signed/LanguageDesk.dll build/out/app/
+          cp signed/Setup.exe build/out/
+
+      - name: Package
+        run: PREBUILT=1 bash build/package-public.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -48,6 +101,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$SIGN" = true ]; then
+            signed="Free code signing provided by SignPath.io, certificate by SignPath Foundation."
+          else
+            signed='Not signed yet: Windows may say "Windows protected your PC" (More info, then Run anyway).'
+          fi
           gh release create "$GITHUB_REF_NAME" dist/public/* --draft --verify-tag \
             --title "LanguageDesk ${GITHUB_REF_NAME#v}" \
-            --notes "Run Setup.exe and pick your languages, or unzip LanguageDesk-full.zip and run LanguageDesk.exe. SHA256SUMS.txt lists each file's checksum."
+            --notes "Run Setup.exe and pick your languages, or unzip LanguageDesk-full.zip and run LanguageDesk.exe. SHA256SUMS.txt lists each file's checksum.
+
+          $signed"

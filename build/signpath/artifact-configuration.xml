@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration for the release workflow (.github/workflows/release.yml).
+     Paste it into SignPath: Project → Artifact configurations. It signs LanguageDesk's own programs only;
+     the .NET runtime and WebView2 files are Microsoft's and already signed. SignPath refuses a file whose
+     product name or version doesn't match (version comes from src/Directory.Build.props, passed by the workflow). -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="LanguageDesk" product-version="${version}" file-version="${version}.0">
+      <include path="LanguageDesk.exe" />
+      <include path="LanguageDesk.dll" />
+      <include path="Setup.exe" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>
