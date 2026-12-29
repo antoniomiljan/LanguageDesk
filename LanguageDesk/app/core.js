@@ -31,7 +31,7 @@ const LD = (() => {
   let dataResolve, DATA = null;
   const dataReady = new Promise((r) => (dataResolve = r));
   const strokeData = {}, strokeWaiters = {}, strokeLoaded = {};
-  function data(d) { DATA = d; dataResolve(d); }
+  function data(d) { DATA = d; toPositions(); dataResolve(d); }
   function strokes(map) { Object.assign(strokeData, map); for (const c of Object.keys(map)) (strokeWaiters[c] || []).forEach((f) => f(map[c])); }
   function loadScript(src) {
     return new Promise((res, rej) => { const s = h('script', { src }); s.onload = res; s.onerror = rej; document.head.append(s); });
@@ -59,22 +59,66 @@ const LD = (() => {
     S.settings = Object.assign(defaults().settings, S.settings);
     // the first start of a copy with the offline recognizer switches checking by ear to it, once
     if (hasWhisper && !S.notes.offlineCheck) { S.notes.offlineCheck = 1; if (S.settings.check === 'self') S.settings.check = 'whisper'; }
+    toPositions();
     return S;
+  }
+
+  // Saved progress names each word by the word itself (w:Haus:recall); the desks use its place in the word list
+  // (w:12:recall). A new word list can change the order, and progress has to stay with its word, so it's converted
+  // when the word list arrives and back on every save. Version 1 saved places: those are the places in the word lists
+  // up to 0.3.7, so they're read as they are. Progress for a word a newer list dropped is kept aside, unchanged.
+  const wordKey = (w) => (w.w != null ? w.w : `${w.s}|${w.p != null ? w.p : w.r}`);
+  const PLACED = ['gaps', 'checked'], PLACED_BY_DAY = ['wod'];
+  let placeOf = null, lost = {};
+  function toPositions() {
+    if (!S || !DATA || placeOf) return;
+    placeOf = new Map(DATA.words.map((w, i) => [wordKey(w), i]));
+    if (!(S.v >= 2)) return;
+    const place = (k) => placeOf.get(String(k));
+    const cards = {};
+    for (const [id, c] of Object.entries(S.cards)) {
+      if (!id.startsWith('w:')) { cards[id] = c; continue; }
+      const j = id.lastIndexOf(':'), i = place(id.slice(2, j));
+      if (i == null) lost[id] = c; else cards[`w:${i}${id.slice(j)}`] = c;
+    }
+    S.cards = cards;
+    const N = S.notes;
+    for (const f of PLACED) if (N[f]) N[f] = Object.fromEntries(Object.entries(N[f]).map(([k, t]) => [place(k), t]).filter(([i]) => i != null));
+    for (const f of PLACED_BY_DAY) if (N[f]) N[f] = Object.fromEntries(Object.entries(N[f]).map(([d, k]) => [d, place(k)]).filter(([, i]) => i != null));
+    if (N.queue) N.queue = N.queue.map(place).filter((i) => i != null);
+  }
+  function stored() {
+    // before the word list has arrived, S is still as it was saved
+    if (!placeOf) return JSON.stringify(S);
+    const key = (i) => (DATA.words[i] ? wordKey(DATA.words[i]) : null);
+    const cards = {};
+    for (const [id, c] of Object.entries(S.cards)) {
+      const m = id.match(/^w:(\d+)(:.+)$/);
+      if (!m) cards[id] = c;
+      else if (key(+m[1]) != null) cards[`w:${key(+m[1])}${m[2]}`] = c;
+    }
+    const N = Object.assign({}, S.notes);
+    for (const f of PLACED) if (N[f]) N[f] = Object.fromEntries(Object.entries(N[f]).map(([i, t]) => [key(i), t]).filter(([k]) => k != null));
+    for (const f of PLACED_BY_DAY) if (N[f]) N[f] = Object.fromEntries(Object.entries(N[f]).map(([d, i]) => [d, key(i)]).filter(([, k]) => k != null));
+    if (N.queue) N.queue = N.queue.map(key).filter((k) => k != null);
+    delete N.next;    // only a shortcut past words already learned: worked out again from the start
+    return JSON.stringify(Object.assign({}, S, { v: 2, cards: Object.assign({}, lost, cards), notes: N }));
   }
   let saveTimer = 0;
   function save() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { try { localStorage.setItem('ld-' + lang, JSON.stringify(S)); } catch (e) {} }, 200);
+    saveTimer = setTimeout(() => { try { if (S) localStorage.setItem('ld-' + lang, stored()); } catch (e) {} }, 200);
   }
-  window.addEventListener('beforeunload', () => { try { localStorage.setItem('ld-' + lang, JSON.stringify(S)); } catch (e) {} });
+  // S is null while a backup is being restored: nothing may overwrite it before the reload
+  window.addEventListener('beforeunload', () => { try { if (S) localStorage.setItem('ld-' + lang, stored()); } catch (e) {} });
   function exportProgress() {
-    const blob = new Blob([JSON.stringify(S)], { type: 'application/json' });
+    const blob = new Blob([stored()], { type: 'application/json' });
     const a = h('a', { href: URL.createObjectURL(blob), download: `languagedesk-${lang}-${today()}.json` });
     a.click();
   }
   function importProgress(file) {
     const r = new FileReader();
-    r.onload = () => { try { const d = JSON.parse(r.result); if (d.cards) { S = d; save(); location.reload(); } } catch (e) { alert('That file is not a LanguageDesk backup.'); } };
+    r.onload = () => { try { const d = JSON.parse(r.result); if (d.cards) { clearTimeout(saveTimer); localStorage.setItem('ld-' + lang, r.result); placeOf = null; S = null; location.reload(); } } catch (e) { alert('That file is not a LanguageDesk backup.'); } };
     r.readAsText(file);
   }
 
