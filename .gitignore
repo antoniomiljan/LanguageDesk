@@ -1,0 +1,33 @@
+# downloaded sources and models (build scripts fetch or expect them; too big for git)
+build/dict/
+build/whisper-extra/LanguageDesk/app/models/
+build/whisper-extra/LanguageDesk/app/vendor/
+# generated word data (rebuilt by build/build-*.py) and stroke data
+LanguageDesk/app/*/data.js
+LanguageDesk/app/*/strokes-*.js
+# personal builds' files (their wallpapers, presets) and settings
+LanguageDesk/wallpapers/
+LanguageDesk/app/preset.js
+settings.ini
+# speech test recordings, caches and run results
+build/mictest/real/
+build/mictest/audio/
+build/mictest/voices/
+build/mictest/cache/
+build/mictest/last-run*.json
+build/mictest/*.before
+# build output
+dist/
+*.zip
+*.tar.gz
+serve.log
+__pycache__/
+# Python virtualenvs and editor settings
+.venv*/
+build/.venv*/
+.vscode/
+# .NET builds (build/build-app.sh) and downloaded build inputs
+src/*/bin/
+src/*/obj/
+build/out/
+build/cache/

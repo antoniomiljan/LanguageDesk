@@ -1,0 +1,88 @@
+/* Japanese desk: light frosted glass in whites and greys (to sit on any wallpaper), dark ink, one slate-blue accent */
+body.ja {
+  --tint: 244, 245, 248; --ga: .66; --glass2: rgba(255, 255, 255, .42); --line: rgba(29, 32, 39, .12); --faint: rgba(29, 32, 39, .08);
+  --ink: #15171c; --dim: #3e4452;
+  --accent: #56688f; --accent2: #7d8fb3; --good: #3f8a5c; --bad: #c0504a; --close: #b8892a;
+  --kanji: "UD Digi Kyokasho N-R", "UD デジタル 教科書体 N-R", "Yu Mincho", "YuMincho", "BIZ UDMincho", serif;
+  --jaui: "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "Segoe UI", sans-serif;
+  text-shadow: none;
+}
+.ja .kind { color: var(--accent); font-weight: 600; }
+.ja .step.locked { opacity: .6; }
+.ja .panel, .ja .card { box-shadow: 0 8px 28px rgba(0, 0, 0, .14); }
+.ja button { color: var(--ink); }
+.ja button:hover:not(:disabled) { background: rgba(255, 255, 255, .6); }
+.ja button.primary { color: #fff; }
+.ja input { background: rgba(255, 255, 255, .7); color: var(--ink); }
+.ja input.answer { font-family: var(--jaui); }
+.ja dialog.settings { background: rgba(248, 249, 251, .97); color: var(--ink); }
+.ja dialog.settings select, .ja dialog.settings input { background: #fff; }
+.ja .toast { color: var(--ink); }
+.ja .brand b { font-family: var(--kanji); font-weight: 400; font-size: 34px; }
+.ja .clock b, .ja .clock span { color: var(--ink); }
+
+.jabig, .ja .big, .ja .jasen, .ja .chip, .ja .cod, .ja .kg, .ja .kchip b, .ja .wl b, .ja .kana button { font-family: var(--kanji); }
+.prompt.jabig { font-size: 96px; font-weight: 400; letter-spacing: .04em; line-height: 1.5; }
+.prompt.jabig rt { font: 22px var(--jaui); color: var(--dim); letter-spacing: .1em; }
+.ja .reading { font: 22px var(--jaui); color: var(--accent); }
+.ja .feedback .big { font-size: 32px; margin-right: 10px; vertical-align: middle; }
+.ja .feedback .big rt, .ja .jasen rt, .ja .wl rt, .ja .use rt, .ja .gloss rt { font: 12px var(--jaui); color: var(--dim); }
+.ja .jasen { font-size: 28px; line-height: 2.2; text-align: center; }
+.ja .jasen.big { font-size: 38px; }
+.ja .tok { cursor: pointer; border-radius: 6px; position: relative; }
+.ja .tok:hover { background: rgba(255, 255, 255, .55); }
+.ja .tok.hit { color: var(--accent); }
+.ja .tok.new { text-decoration: underline dotted var(--accent2); text-underline-offset: 8px; }
+.ja .gloss { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); z-index: 5; background: rgba(250, 250, 252, .98); border: 1px solid var(--line);
+  border-radius: 10px; padding: 8px 12px; font: 15px/1.4 var(--ui); white-space: nowrap; text-align: left; box-shadow: 0 6px 20px rgba(0, 0, 0, .15); }
+.ja .gloss b { font: 24px var(--kanji); }
+.ja .example { text-align: center; background: var(--glass2); border-radius: 12px; padding: 8px 14px; }
+.ja .good { color: var(--good); } .ja .bad { color: var(--bad); }
+.ja .blank { color: var(--accent); }
+
+/* kanji */
+.kintro { display: flex; gap: 24px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.kanim, .cod { display: flex; justify-content: center; }
+.kanim svg, .cod svg { background: var(--glass2); border-radius: 14px; }
+.kinfo { display: flex; gap: 16px; align-items: flex-start; background: var(--glass2); border-radius: 12px; padding: 10px 16px; max-width: 520px; }
+.kinfo .big { font-size: 64px; line-height: 1; }
+.kinfo .km { font-weight: 600; font-size: 17px; }
+.kinfo .kr { font: 16px var(--jaui); margin-top: 2px; }
+.kinfo .kr small { font: 600 11px var(--ui); color: var(--dim); display: inline-block; width: 30px; }
+.kinfo .uses { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.kinfo .use { font: 18px var(--kanji); background: rgba(255, 255, 255, .5); border-radius: 8px; padding: 0 8px; cursor: pointer; }
+.kinfo .use small { font: 12px var(--ui); color: var(--dim); }
+.kchips { display: flex; gap: 10px; justify-content: center; }
+.kchip { display: flex; flex-direction: column; align-items: center; background: var(--glass2); border-radius: 10px; padding: 4px 12px; }
+.kchip b { font-size: 30px; font-weight: 400; }
+.kchip small { font-size: 12px; color: var(--dim); }
+.writer { align-self: center; background: rgba(255, 255, 255, .55); border-radius: 14px;
+  background-image: linear-gradient(var(--faint) 1px, transparent 1px), linear-gradient(90deg, var(--faint) 1px, transparent 1px); background-size: 50% 50%; background-position: center; }
+.kgrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.kg { font-size: 20px; padding: 4px 0; }
+.kg.l0 { opacity: .5; } .kg.l1 { border-color: var(--bad); } .kg.l2 { border-color: var(--close); } .kg.l3 { border-color: var(--good); }
+.kana .krow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 4px; }
+.kana button { font-size: 20px; padding: 3px 0; }
+.kdialog { width: 620px; }
+
+/* left panel */
+.subtabs { display: flex; gap: 2px; margin-bottom: 14px; flex-wrap: wrap; }
+.subtabs button { padding: 5px 10px; font-size: 13px; border-color: transparent; background: transparent; color: var(--dim); }
+.subtabs button.on { background: var(--glass2); color: var(--ink); border-color: var(--line); }
+.small { font-size: 13px; }
+.wlist .wl { display: grid; grid-template-columns: 110px 1fr 10px; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.wl:hover { background: var(--glass2); }
+.wl b { font-size: 20px; font-weight: 400; }
+.lv { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.lv.l1 { background: var(--bad); } .lv.l2 { background: var(--close); } .lv.l3 { background: var(--good); }
+
+/* right panel */
+.ja header .home { font-size: 14px; color: var(--accent); }
+
+/* clearer glass, as on the home desk: a strong blur and a brighter backdrop keep text readable when it's see-through */
+body.ja .panel { backdrop-filter: blur(30px) saturate(1.5) brightness(1.12); -webkit-backdrop-filter: blur(30px) saturate(1.5) brightness(1.12); }
+/* the same bold clock as the home desk (the thin one read as an old phone lock screen) */
+body.ja .clock b { font: 650 32px var(--display); letter-spacing: -.03em; }
+/* the instruction and Show outline share one line under the pad, so both stay in view on short screens */
+.wtools { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.wtools .ghost { padding: 4px 10px; }

@@ -1,0 +1,87 @@
+/* Chinese desk. Tone colours follow the common learner scheme (1 red, 2 orange, 3 green, 4 blue, neutral grey). */
+/* palette from the wallpaper (misty teal Great Wall): deep teal glass, cinnabar accent */
+body.zh {
+  --tint: 4, 30, 38; --glass2: rgba(160, 217, 226, .07); --line: rgba(160, 217, 226, .16);
+  --ink: #eef7f7; --dim: #a9c4c8;
+  --accent: #f2876b; --accent2: #a0d9e2;
+  --t1: #ff7a6b; --t2: #ffb347; --t3: #8fd18a; --t4: #79b4ff; --t5: #a9a39b;
+  --hanzi: "KaiTi", "STKaiti", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --zhui: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+}
+.zh .t1 { color: var(--t1); } .zh .t2 { color: var(--t2); } .zh .t3 { color: var(--t3); } .zh .t4 { color: var(--t4); } .zh .t5 { color: var(--t5); }
+.zh svg polyline { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.zh svg polyline.t1 { stroke: var(--t1); } .zh svg polyline.t2 { stroke: var(--t2); } .zh svg polyline.t3 { stroke: var(--t3); }
+.zh svg polyline.t4 { stroke: var(--t4); } .zh svg polyline.t5 { stroke: var(--t5); }
+.zh .brand b { font-family: var(--hanzi); font-weight: 400; font-size: 36px; }
+
+.zhbig, .zh .big, .zh .zhsen, .zh .chip, .zh .cod, .zh .wl b { font-family: var(--hanzi); }
+.prompt.zhbig { font-size: 110px; font-weight: 400; letter-spacing: .06em; }
+.zh .feedback .big { font-size: 34px; margin-right: 10px; vertical-align: middle; }
+.zh .sub span[class^="t"] { font-size: 22px; font-weight: 600; }
+.zh .chip { font-size: 28px; }
+.zh .zhsen { font-size: 28px; line-height: 2.1; text-align: center; }
+.zh .zhsen.big { font-size: 40px; }
+.zh .zhsen ruby rt { font: 13px var(--ui); color: var(--dim); }
+.zh .tok { cursor: pointer; border-radius: 6px; position: relative; }
+.zh .tok:hover { background: rgba(255, 255, 255, .08); }
+.zh .tok.hit { color: var(--accent); }
+.zh .tok.new { text-decoration: underline dotted var(--accent2); text-underline-offset: 8px; }
+.zh .gloss { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); z-index: 5; background: rgba(20, 18, 16, .97); border: 1px solid var(--line);
+  border-radius: 10px; padding: 8px 12px; font: 15px/1.4 var(--ui); white-space: nowrap; text-align: left; }
+.zh .gloss b { font: 24px var(--hanzi); }
+.zh .example { text-align: center; background: var(--glass2); border-radius: 12px; padding: 8px 14px; }
+.zh .good { color: var(--good); } .zh .bad { color: var(--bad); }
+
+/* character breakdowns */
+.chars { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.char { display: flex; gap: 12px; align-items: center; background: var(--glass2); border-radius: 12px; padding: 8px 14px; max-width: 420px; }
+.char .big { font-family: var(--hanzi); font-size: 52px; line-height: 1; }
+.char .parts { display: flex; gap: 6px; margin: 4px 0; flex-wrap: wrap; }
+.char .part { font-family: var(--hanzi); font-size: 22px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; }
+.char .part small { font: 11px var(--ui); color: var(--dim); margin-left: 4px; }
+.char .why { font-size: 14px; color: var(--dim); }
+
+/* tones */
+.tonegrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+.toneb { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px; }
+.toneb b { font-size: 28px; }
+.toneb small { color: var(--dim); }
+.toneopt { display: inline-flex; align-items: center; gap: 8px; }
+canvas.pitch { width: 100%; max-width: 640px; height: 220px; align-self: center; background: rgba(0, 0, 0, .2); border-radius: 12px; }
+.traps .trap { display: grid; grid-template-columns: 170px 220px 1fr; gap: 10px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--faint); }
+.traps .trap button { text-align: left; font-family: var(--zhui); }
+.lesson .form, details .form { font-family: var(--zhui); color: var(--accent2); margin: 4px 0; }
+.lesson .ex .zhsen { text-align: left; line-height: 1.6; }
+
+/* left panel */
+.subtabs { display: flex; gap: 2px; margin-bottom: 14px; flex-wrap: wrap; }
+.subtabs button { padding: 5px 10px; font-size: 13px; border-color: transparent; background: transparent; color: var(--dim); }
+.subtabs button.on { background: var(--glass2); color: var(--ink); border-color: var(--line); }
+.small { font-size: 13px; }
+.pairgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.pair { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; gap: 2px; }
+.pair b { font: 16px var(--hanzi); }
+.pair small { font-size: 11px; color: var(--dim); }
+.pair.good { border-color: color-mix(in srgb, var(--good) 60%, transparent); }
+.pair.weak { border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
+.pychart .pyrow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 6px; }
+.pychart .pyrow b { width: 30px; color: var(--accent2); }
+.pychart button { padding: 2px 7px; font-size: 13px; }
+.glist details { border-bottom: 1px solid var(--faint); padding: 6px 0; }
+.glist details.locked summary { opacity: .5; }
+.glist summary { cursor: pointer; }
+.glist p { font-size: 14px; color: var(--dim); }
+.wlist .wl, .uses .wl { display: grid; grid-template-columns: 70px 90px 1fr 10px; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.wl:hover { background: var(--glass2); }
+.wl b { font-size: 20px; font-weight: 400; }
+.lv { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.lv.l1 { background: var(--bad); } .lv.l2 { background: var(--close); } .lv.l3 { background: var(--good); }
+
+/* right panel */
+.cod { display: grid; place-items: center; margin-bottom: 8px; }
+.writer { align-self: center; width: 300px; height: 300px; border-radius: 14px; background:
+  linear-gradient(rgba(255,255,255,.07), rgba(255,255,255,.07)) center / 1px 100% no-repeat,
+  linear-gradient(rgba(255,255,255,.07), rgba(255,255,255,.07)) center / 100% 1px no-repeat, rgba(0, 0, 0, .22); }
+/* the instruction and Show outline share one line under the pad, so both stay in view on short screens */
+.wtools { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.wtools .ghost { padding: 4px 10px; }

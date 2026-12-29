@@ -1,0 +1,26 @@
+LanguageDesk ships data and code made by others, each under its own licence. The word data files
+(app/<language>/data.js) are adaptations of these sources and are shared under the same terms.
+
+All languages
+  - Wiktionary, via kaikki.org (Tatu Ylonen, wiktextract): meanings, forms, pronunciation.  CC BY-SA 4.0 / GFDL
+  - Tatoeba (tatoeba.org): example sentences and their translations.  CC BY 2.0 FR
+  - FrequencyWords (hermitdave), from OpenSubtitles: word frequency order.  CC BY-SA 4.0
+  - Whisper (OpenAI), base model, run with transformers.js (Hugging Face): offline speech check.  MIT / Apache 2.0
+  - .NET 10 runtime (LanguageDesk.exe carries it: the runtime pack).  MIT, .NET Foundation; third-party notices
+    in licenses\dotnet-THIRD-PARTY-NOTICES.txt
+  - Microsoft Edge WebView2 SDK (shows the desks with Windows' own WebView2).  BSD-style, licenses\WebView2-*.txt
+
+Chinese
+  - HSK 3.0 word list (ivankra/hsk30).  MIT
+  - CC-CEDICT (MDBG): meanings and pinyin.  CC BY-SA 4.0
+  - Make Me a Hanzi (skishore): character outlines and stroke order.  Arphic Public Licence / LGPL
+  - Hanzi Writer (chanind): stroke animation and writing quizzes.  MIT
+
+Japanese
+  - JLPT vocabulary (jamsinclair/open-anki-jlpt-decks, from Jonathan Waller's lists).  MIT
+  - Kanji data (davidluzgouveia/kanji-data, from KANJIDIC2 by the EDRDG).  MIT / CC BY-SA 4.0
+  - animCJK (parsimonhi): Japanese stroke order.  Arphic Public Licence / LGPL
+
+The licence texts are at: creativecommons.org/licenses/by-sa/4.0, creativecommons.org/licenses/by/2.0/fr,
+opensource.org/licenses/MIT, www.gnu.org/licenses (GPL 2.0, LGPL), and the Arphic Public Licence in the
+Make Me a Hanzi and animCJK repositories.

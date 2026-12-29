@@ -1,0 +1,60 @@
+/* Norwegian desk. Gender colours: en (masculine) blue, ei (feminine) rose, et (neuter) green. */
+/* palette from the wallpaper (Reine, Lofoten): plum-navy glass, warm sunlit accent, sky blue */
+body.no {
+  --tint: 30, 22, 40; --glass2: rgba(185, 201, 240, .07); --line: rgba(185, 201, 240, .16);
+  --ink: #f4f1f6; --dim: #b9b3c4;
+  --accent: #f0b37e; --accent2: #b9c9f0;
+  --gm: #8fbcff; --gf: #f2a0b8; --gn: #8fd6a4;
+  --serif: "Georgia", "Cambria", serif;
+}
+.no .brand b { font-family: var(--serif); font-weight: 400; font-style: italic; font-size: 34px; }
+.no .gm { color: var(--gm); } .no .gf { color: var(--gf); } .no .gn { color: var(--gn); }
+.no .prompt { font-family: var(--serif); font-weight: 400; }
+.no .prompt.small { font-family: var(--display); font-weight: 600; }
+.no .feedback .big { font: 26px var(--serif); margin-right: 8px; }
+.no .nosen { font: 26px/1.6 var(--serif); text-align: center; }
+.no .nosen.big { font-size: 34px; }
+.no .tok { cursor: pointer; border-radius: 6px; position: relative; }
+.no .tok:hover { background: rgba(255, 255, 255, .08); }
+.no .tok.hit { color: var(--accent); }
+.no .tok.new { text-decoration: underline dotted var(--accent2); text-underline-offset: 6px; }
+.no .gap { color: var(--accent); letter-spacing: .1em; }
+.no .gloss { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); z-index: 5; background: rgba(16, 20, 26, .97); border: 1px solid var(--line);
+  border-radius: 10px; padding: 8px 12px; font: 15px/1.4 var(--ui); white-space: nowrap; text-align: left; }
+.no .gloss b { font: 20px var(--serif); }
+.no .example { text-align: center; background: var(--glass2); border-radius: 12px; padding: 8px 14px; }
+.no .ipa { font-family: "Segoe UI", "Lucida Sans Unicode", sans-serif; margin-right: 8px; }
+.no .tag.cog { color: var(--good); border-color: color-mix(in srgb, var(--good) 50%, transparent); }
+.no .good { color: var(--good); } .no .bad { color: var(--bad); }
+.no .chip { font-family: var(--serif); font-size: 22px; }
+.no input.answer { font-family: var(--serif); }
+
+table.forms { border-collapse: collapse; align-self: center; font-size: 16px; }
+table.forms th, table.forms td { padding: 4px 14px; border-bottom: 1px solid var(--faint); text-align: left; }
+table.forms th { color: var(--dim); font-weight: 400; font-size: 13px; }
+table.forms td { font-family: var(--serif); font-size: 18px; }
+
+.sounds .snd { display: grid; grid-template-columns: 110px 200px 1fr; gap: 10px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--faint); }
+.sounds .snd b { color: var(--accent2); font-size: 18px; }
+.sounds .snd button { text-align: left; font-family: var(--serif); }
+aside .sounds .snd { grid-template-columns: 60px 1fr; }
+aside .sounds .snd .dim { grid-column: 1 / -1; font-size: 13px; }
+.lesson .form, details .form { color: var(--accent2); margin: 4px 0; font-family: var(--serif); font-style: italic; }
+.lesson .ex .nosen { text-align: left; font-size: 20px; }
+
+.subtabs { display: flex; gap: 2px; margin-bottom: 14px; flex-wrap: wrap; }
+.subtabs button { padding: 5px 10px; font-size: 13px; border-color: transparent; background: transparent; color: var(--dim); }
+.subtabs button.on { background: var(--glass2); color: var(--ink); border-color: var(--line); }
+.small { font-size: 13px; }
+details { border-bottom: 1px solid var(--faint); padding: 6px 0; }
+details summary { cursor: pointer; }
+.glist details.locked summary { opacity: .5; }
+.glist p { font-size: 14px; color: var(--dim); }
+.wlist .wl { display: grid; grid-template-columns: 1fr 1fr 10px; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.wl:hover { background: var(--glass2); }
+.wl b { font: 400 17px var(--serif); }
+.lv { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.lv.l1 { background: var(--bad); } .lv.l2 { background: var(--close); } .lv.l3 { background: var(--good); }
+.wod { font: 44px var(--serif); text-align: center; margin: 4px 0; }
+aside table.forms { width: 100%; margin: 8px 0; }
+aside .example .nosen { font-size: 18px; }

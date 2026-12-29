@@ -1,0 +1,165 @@
+using System.Diagnostics;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace LanguageDesk;
+
+// One desk: a borderless window filling its monitor, with the desk page in WebView2 (Edge's engine, part of Windows),
+// placed inside the desktop layer so every window stays above it.
+//
+// The page is served from the install folder at https://languagedesk.example/ (a name that can never be a real
+// site; WebView2 answers it from the folder without any network), so the page can read its own files, and the
+// person's background pictures at https://background.languagedesk.example/.
+sealed class DeskForm : Form
+{
+    public const string Host = "languagedesk.example", BackgroundHost = "background.languagedesk.example";
+    public static readonly string Origin = $"https://{Host}/";
+
+    static Task<CoreWebView2Environment>? environment;
+    public static Task<CoreWebView2Environment> Environment()
+    {
+        // a failure isn't kept: after installing WebView2 the next desk tries again
+        if (environment is { IsFaulted: true } or { IsCanceled: true })
+            environment = null;
+        // webview2_folder (testing only): a runtime folder to use instead of the installed one; an empty one acts
+        // like a PC without WebView2
+        var folder = App.Settings.Get("webview2_folder");
+        return environment ??= CoreWebView2Environment.CreateAsync(folder == "" ? null : folder, Paths.WebView,
+            new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
+    }
+
+    readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(21, 23, 26) };
+    readonly string url;
+    public Rectangle Screen { get; }
+    public uint Dpi { get; private set; }
+    public bool Ready { get; private set; }
+
+    // WebView2 takes the keyboard while it starts and loads the page; unless the person chose this desk just now
+    // (App gives it the focus then), it goes back to the window they were in
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool KeepFocus { get; set; }
+    readonly IntPtr before = Native.GetForegroundWindow();
+
+    void GiveFocusBack()
+    {
+        if (KeepFocus || before == IntPtr.Zero || !Native.IsWindow(before))
+            return;
+        var fg = Native.GetForegroundWindow();
+        if (fg == Handle || (fg != before && Native.IsChild(Handle, fg)))
+            Native.SetForegroundWindow(before);
+    }
+    public event Action<Exception?>? Failed;
+
+    public DeskForm(string url, Rectangle screen)
+    {
+        this.url = url;
+        Screen = screen;
+        Text = "LanguageDesk";
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
+        Bounds = screen;
+        BackColor = Color.FromArgb(21, 23, 26);
+        Controls.Add(web);
+    }
+
+    // not in Alt+Tab
+    // opening never takes the keyboard: the person may be typing elsewhere (after an update, Explorer restarting,
+    // a scaling change); a desk they choose gets it through TakeFocus
+    protected override bool ShowWithoutActivation => true;
+
+    protected override CreateParams CreateParams
+    {
+        get { var p = base.CreateParams; p.ExStyle |= 0x80; return p; }      // WS_EX_TOOLWINDOW
+    }
+
+    protected override async void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        Desktop.Embed(Handle, Screen);
+        Dpi = Native.GetDpiForWindow(Handle);
+        try
+        {
+            await web.EnsureCoreWebView2Async(await Environment());
+        }
+        catch (Exception ex)
+        {
+            Log.Error("WebView2", ex);
+            Failed?.Invoke(ex);
+            return;
+        }
+        var core = web.CoreWebView2;
+        core.SetVirtualHostNameToFolderMapping(Host, Paths.App, CoreWebView2HostResourceAccessKind.Deny);
+        Directory.CreateDirectory(Paths.Backgrounds);
+        core.SetVirtualHostNameToFolderMapping(BackgroundHost, Paths.Backgrounds, CoreWebView2HostResourceAccessKind.Allow);
+        var s = core.Settings;
+        var dev = Debugger.IsAttached || App.Settings.Get("devtools") == "1";
+        s.AreBrowserAcceleratorKeysEnabled = dev;        // no F5, Ctrl+P, Ctrl+F and the like on a desktop; F12 for devtools
+        s.IsZoomControlEnabled = false;
+        s.IsStatusBarEnabled = false;
+        s.AreDevToolsEnabled = dev;
+        s.IsPasswordAutosaveEnabled = false;
+        s.IsGeneralAutofillEnabled = false;
+        // the speaking check records here, on this PC; nothing else may ask
+        core.PermissionRequested += (_, a) =>
+        {
+            if (a.PermissionKind == CoreWebView2PermissionKind.Microphone && a.Uri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase))
+            {
+                a.State = CoreWebView2PermissionState.Allow;
+                a.SavesInProfile = true;
+            }
+        };
+        // links out of the desk ("Beyond the desk") open in the person's own browser
+        core.NewWindowRequested += (_, a) => { a.Handled = true; OpenOutside(a.Uri); };
+        core.NavigationStarting += (_, a) =>
+        {
+            if (!a.Uri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase))
+            {
+                a.Cancel = true;
+                OpenOutside(a.Uri);
+            }
+        };
+        core.ProcessFailed += (_, a) =>
+        {
+            Log.Write($"WebView2 process failed: {a.ProcessFailedKind}");
+            if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+                Failed?.Invoke(null);
+            else if (a.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+                core.Reload();
+        };
+        core.NavigationCompleted += (_, _) =>
+        {
+            Ready = true;
+            GiveFocusBack();
+            BeginInvoke(async () => { await Task.Delay(500); if (Alive) GiveFocusBack(); });     // and if it grabs it once more
+        };
+        core.Navigate(url);
+    }
+
+    static void OpenOutside(string uri)
+    {
+        if (uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); } catch { }
+    }
+
+    // Keyboard focus for a desk the person just switched to, so its keys work without clicking it first. Windows
+    // already counts it as the active window, but it only takes keys once told so, as a click does.
+    public void TakeFocus()
+    {
+        if (!IsHandleCreated)
+            return;
+        Native.SendMessage(Handle, Native.WM_ACTIVATE, 0, 0);
+        Native.SendMessage(Handle, Native.WM_ACTIVATE, 1, 0);
+        Native.SetForegroundWindow(Handle);
+        web.Focus();
+    }
+
+    public bool Alive => !IsDisposed && IsHandleCreated && Native.IsWindow(Handle);
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            web.Dispose();
+        base.Dispose(disposing);
+    }
+}

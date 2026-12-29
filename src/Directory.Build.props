@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.3.7</Version>
+    <Product>LanguageDesk</Product>
+    <Authors>the LanguageDesk contributors</Authors>
+    <Copyright>MIT licence</Copyright>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <!-- lets the SDK build these Windows apps on any OS; they only run on Windows -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+</Project>

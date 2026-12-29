@@ -1,0 +1,36 @@
+{
+  "tones": [
+    { "say": "妈", "target": [1], "expect": true },
+    { "say": "麻", "target": [2], "expect": true },
+    { "say": "马", "target": [3], "expect": true },
+    { "say": "骂", "target": [4], "expect": true },
+    { "say": "汤", "target": [1], "expect": true },
+    { "say": "糖", "target": [2], "expect": true },
+    { "say": "躺", "target": [3], "expect": true },
+    { "say": "烫", "target": [4], "expect": true },
+    { "say": "中国", "target": [1, 2], "expect": true },
+    { "say": "学生", "target": [2, 1], "expect": true },
+    { "say": "老师", "target": [3, 1], "expect": true },
+    { "say": "电视", "target": [4, 4], "expect": true },
+    { "say": "飞机", "target": [1, 1], "expect": true },
+    { "say": "银行", "target": [2, 2], "expect": true },
+    { "say": "你好", "target": [3, 3], "expect": true },
+    { "say": "骂", "target": [1], "expect": false, "note": "wrong tone: 4 for 1" },
+    { "say": "妈", "target": [4], "expect": false, "note": "wrong tone: 1 for 4" },
+    { "say": "麻", "target": [4], "expect": false, "note": "wrong tone: 2 for 4" },
+    { "say": "糖", "target": [3], "expect": false, "note": "wrong tone: 2 for 3" },
+    { "say": "电视", "target": [1, 2], "expect": false, "note": "wrong pair: 44 for 12" }
+  ],
+  "speech": [
+    { "lang": "zh", "say": "你好", "target": "你好", "expect": true },
+    { "lang": "zh", "say": "我喜欢喝茶", "target": "我喜欢喝茶", "expect": true },
+    { "lang": "zh", "say": "今天天气很好", "target": "今天天气很好", "expect": true },
+    { "lang": "zh", "say": "我是学生", "target": "我喜欢喝茶", "expect": false },
+    { "lang": "no", "say": "Takk", "target": "takk", "expect": true },
+    { "lang": "no", "say": "Jeg heter Ola.", "target": "jeg heter ola", "expect": true },
+    { "lang": "no", "say": "Hvor er toalettet?", "target": "hvor er toalettet", "expect": true },
+    { "lang": "no", "say": "Jeg liker ikke kaffe.", "target": "jeg liker ikke kaffe", "expect": true },
+    { "lang": "no", "say": "Bilen er rød.", "target": "jeg liker ikke kaffe", "expect": false }
+  ],
+  "variants": ["clean", "noisy", "quiet"]
+}

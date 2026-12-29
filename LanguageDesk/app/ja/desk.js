@@ -1,0 +1,752 @@
+// Japanese desk, for someone who already reads kana. The method:
+//  1. Words in JLPT order (N5 → N1, ~8,000), each a set of skills scheduled separately: listen (sound → meaning),
+//     read (kanji → reading, typed in romaji or kana), and recall (meaning → say it).
+//  2. Each kanji is taught just before the first word that uses it: meaning, readings and stroke order, then
+//     practised as its own card (kanji → meaning) and, for N5–N3, written stroke by stroke.
+//  3. Graded input: reading, listening and shadowing use only sentences made of words already met (at most one new).
+//     Furigana show only over words that aren't solid yet.
+'use strict';
+(async () => {
+  const { h, $, shuffle, pick, sleep } = LD;
+  const S = LD.load('ja');
+  S.notes.kod = S.notes.kod || {};
+  // light glass needs to be denser than the dark desks' to keep dark text readable on a dark wallpaper (once; Settings can change it)
+  if (!S.notes.lightGlass) { S.notes.lightGlass = 1; S.settings.glass = 0.5; }
+  const BANDS = ['', 'N5', 'N4', 'N3', 'N2', 'N1', 'Other'];
+  const CODE = 'ja-JP';
+  const params = new URLSearchParams(location.search);
+  const inDaydesk = params.get('host') === 'daydesk';
+  const TITLE = inDaydesk ? 'Daydesk · Japanese' : 'LanguageDesk · Japanese';
+
+  const ui = LD.frame({
+    title: TITLE, native: '日本語', code: CODE, theme: 'ja', wallpaper: window.DAYDESK_FEED?.wall?.file || '../wallpapers/japanese.jpg',
+    modes: [
+      { id: 'study', label: '学 Study', hint: 'Reviews, new words and their kanji, mixed' },
+      { id: 'kanji', label: '漢字 Kanji', hint: 'Kanji meanings and readings' },
+      { id: 'read', label: '読 Read', hint: 'Sentences made of words you know' },
+      { id: 'listen', label: '聞 Listen', hint: 'Hear a sentence, pick its meaning' },
+      { id: 'speak', label: '話 Speak', hint: 'Shadowing: hear it, say it, compare' },
+      { id: 'write', label: '書 Write', hint: 'Write kanji stroke by stroke' },
+    ],
+  });
+  ui.stage.append(h('div', { class: 'notice' }, h('h2', {}, '読み込み中…'), h('p', {}, 'Loading 8,000 words')));
+  const D = await LD.dataReady;
+  const W = D.words, K = D.kanji, SEN = D.sentences;
+
+  // ---------- Daydesk: same wallpaper as the desktop, and a way back to the home desk ----------
+  // (commands go to Daydesk.ahk through the window title: a file:// page can't reach anything else)
+  let seq = 0;
+  function toDaydesk(cmd, arg = '') {
+    document.title = `${TITLE} ##${++seq} ${cmd} ${arg}`;
+    setTimeout(() => { document.title = TITLE; }, 600);
+  }
+  if (inDaydesk) {
+    let wall = '';
+    const poll = () => {
+      const s = h('script', { src: `feed.js?t=${Date.now()}` });
+      s.onload = s.onerror = () => {
+        s.remove();
+        const w = window.DAYDESK_FEED?.wall;
+        if (w && w.file && w.file !== wall) { wall = w.file; document.body.style.setProperty('--wall', `url("${w.file}")`); }
+      };
+      document.head.append(s);
+    };
+    poll(); setInterval(poll, 30000);
+    // in the top bar, so it is in sight on any screen size
+    const gear = document.querySelector('header.top button[title="Settings"]');
+    gear.before(h('button', { class: 'ghost home', title: 'Back to the home desk (Win+Shift+J)', onclick: () => toDaydesk('profile', 'home') }, '⌂ Home'));
+  }
+
+  // ---------- kana ----------
+  // SOUND-MATCH-START
+  const hasKanji = (s) => /[\u4e00-\u9fff々]/.test(s);
+  // build/mictest/run-ja.mjs runs this block on its own, with W and K
+  const hira = (s) => String(s).replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  const kata = (s) => String(s).replace(/[\u3041-\u3096]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
+  const VOWEL = {};
+  'あかさたなはまやらわがざだばぱぁゃ'.split('').forEach((c) => (VOWEL[c] = 'あ'));
+  'いきしちにひみりぎじぢびぴぃ'.split('').forEach((c) => (VOWEL[c] = 'い'));
+  'うくすつぬふむゆるぐずづぶぷぅゅ'.split('').forEach((c) => (VOWEL[c] = 'う'));
+  'えけせてねへめれげぜでべぺぇ'.split('').forEach((c) => (VOWEL[c] = 'え'));
+  'おこそとのほもよろをごぞどぼぽぉょ'.split('').forEach((c) => (VOWEL[c] = 'お'));
+  // コーヒー and こおひい are the same sounds: the long mark becomes the vowel before it
+  const longOut = (s) => [...s].reduce((o, c) => o + (c === 'ー' && o ? (VOWEL[o[o.length - 1]] || '') : c), '');
+  const norm = (s) => longOut(hira(String(s).normalize('NFKC'))).replace(/[\s・、。！？!?.,'’"「」~～〜()（）]/g, '');
+  const readings = (w) => [w.r, ...(w.ra || [])];
+  const forms = (w) => [w.s, ...(w.alt || [])];
+  // Compared by sound: Whisper writes what it hears in kanji or kana, whichever it guesses, and its kanji can be
+  // other ones with the same sound (橋 for 箸, 会う for 合う). So what it wrote is read back as kana in every way
+  // the word list and the kanji readings allow, and the answer counts when one of those readings has the word.
+  const VOICED = { か: 'が', き: 'ぎ', く: 'ぐ', け: 'げ', こ: 'ご', さ: 'ざ', し: 'じ', す: 'ず', せ: 'ぜ', そ: 'ぞ', た: 'だ', ち: 'ぢ', つ: 'づ', て: 'で', と: 'ど', は: 'ば', ひ: 'び', ふ: 'ぶ', へ: 'べ', ほ: 'ぼ' };
+  const HALF = { は: 'ぱ', ひ: 'ぴ', ふ: 'ぷ', へ: 'ぺ', ほ: 'ぽ' };
+  const DIGITS = { 0: ['ぜろ', 'れい'], 1: ['いち', 'いっ'], 2: ['に'], 3: ['さん'], 4: ['よん', 'よ', 'し'], 5: ['ご'], 6: ['ろく', 'ろっ'], 7: ['なな', 'しち'], 8: ['はち', 'はっ'], 9: ['きゅう', 'く'] };
+  let SOUNDS = null;
+  function soundIndex() {
+    const m = new Map();
+    const add = (surface, rd) => {
+      const k = norm(surface), r = norm(rd);
+      if (!k || !r || !/[^\u3041-\u3096]/.test(k)) return;      // kana are matched as they are
+      if (!m.has(k)) m.set(k, new Set());
+      m.get(k).add(r);
+    };
+    for (const w of W) for (const f of [w.s, ...(w.alt || [])]) for (const r of [w.r, ...(w.ra || [])]) add(f, r);
+    for (const [c, k] of Object.entries(K)) {
+      for (const r of [...(k.on || []), ...(k.kun || [])]) {
+        const [stem, oku] = r.replace(/-/g, '').split('.');
+        add(c, stem);
+        if (oku) add(c + oku, stem + oku);
+        // sound changes inside compounds: 学校 がっこう (く→っ), 三本 さんぼん (rendaku and handakuten)
+        if (/[くちつき]$/.test(stem)) add(c, stem.slice(0, -1) + 'っ');
+        if (VOICED[stem[0]]) add(c, VOICED[stem[0]] + stem.slice(1));
+        if (HALF[stem[0]]) add(c, HALF[stem[0]] + stem.slice(1));
+      }
+    }
+    m.set('々', new Set());          // repeats the kanji before it: handled in soundHas
+    let longest = 1;
+    for (const k of m.keys()) longest = Math.max(longest, k.length);
+    return { m, longest };
+  }
+  // loose: voicing and vowel length don't count (バッグ/バック, ふりたて/ふりだて, てめえ/てめ), which Whisper often
+  // gets wrong on real voices. Used for whole sentences only; a word card asks for the word exactly.
+  const fold = (s) => [...s.normalize('NFD').replace(/[\u3099\u309a]/g, '').normalize('NFC')].filter((c, i, a) => !(i && VOWEL[a[i - 1]] === c && 'あいうえお'.includes(c))).join('');
+  // Does some reading of `heard` contain `reading` (kana)? A walk over heard text and reading together.
+  function soundHas(heard, reading, loose = false) {
+    SOUNDS ??= soundIndex();
+    const f = loose ? fold : (x) => x;
+    const h = [...norm(heard)], r = f(norm(reading));
+    if (!h.length || !r) return false;
+    const seen = new Set(), todo = [];
+    for (let i = 0; i < h.length; i++) todo.push([i, 0]);
+    while (todo.length) {
+      const [i, j] = todo.pop();
+      if (j === r.length) return true;
+      if (i >= h.length) continue;
+      const key = i * 1000 + j;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const c = h[i];
+      const fc = f(c);
+      if (!fc && loose) todo.push([i + 1, j]);
+      else if (fc === r.slice(j, j + fc.length)) todo.push([i + 1, j + fc.length]);
+      for (const d of DIGITS[c] || []) if (r.startsWith(f(d), j)) todo.push([i + 1, j + f(d).length]);
+      for (let len = Math.min(SOUNDS.longest, h.length - i); len >= 1; len--) {
+        let sub = h.slice(i, i + len).join('');
+        if (sub[0] === '々' && i > 0) sub = h[i - 1] + sub.slice(1);
+        for (const rd of SOUNDS.m.get(sub) || []) { const fr = f(rd); if (r.startsWith(fr, j)) todo.push([i + len, j + fr.length]); }
+      }
+    }
+    return false;
+  }
+  // スモー, すもう and すもお are one spelling of the same long vowel; so are ええ and えい
+  const longSame = (s) => [...s].map((c, i, a) => (i && 'うい'.includes(c) && VOWEL[a[i - 1]] === (c === 'う' ? 'お' : 'え') ? VOWEL[a[i - 1]] : c)).join('');
+  function heardWord(heard, w) {
+    // Whisper sometimes answers in romaji (Rainichi): read it as kana
+    if (/[a-z]/i.test(heard)) heard = toKana(heard.replace(/[^a-z' -]/gi, ' ').replace(/\s+/g, ''));
+    const hn = norm(heard);
+    if (!hn) return false;
+    if (forms(w).some((f) => hn.includes(norm(f)))) return true;
+    if (readings(w).some((r) => soundHas(heard, r))) return true;
+    return readings(w).some((r) => longSame(hn).includes(longSame(norm(r))));
+  }
+  // Each word counts as said when the text has it in either spelling (食べる or たべる) or by sound
+  function shadowScore(heard, sen) {
+    const hn = norm(heard);
+    const parts = sen.k.filter(([tok]) => norm(tok)).map(([tok, rd, x]) => {
+      const spell = [norm(tok), x >= 0 ? norm(W[x].s) : null].filter(Boolean);
+      const sound = rd ? norm(rd) : /[^\u3041-\u3096]/.test(norm(tok)) ? null : norm(tok);
+      // 良い said as いい: the word's other readings count when the token is the word as listed
+      const sounds = [sound, ...(x >= 0 && forms(W[x]).some((f) => norm(f) === norm(tok)) ? readings(W[x]).map(norm) : [])].filter(Boolean);
+      return { tok, hit: spell.some((o) => hn.includes(o)) || sounds.some((o) => soundHas(heard, o, true)), n: norm(tok).length, content: x >= 0 || hasKanji(tok) };
+    });
+    const total = parts.reduce((a, p) => a + p.n, 0) || 1;
+    const score = parts.reduce((a, p) => a + (p.hit ? p.n : 0), 0) / total;
+    // a particle or ending may slip, but every word has to be there: 80 % of 先生です is still the wrong word
+    return { parts, score, ok: score >= 0.75 && parts.every((p) => p.hit || !p.content) };
+  }
+
+  const ROMA = {
+    a: 'あ', i: 'い', u: 'う', e: 'え', o: 'お', ka: 'か', ki: 'き', ku: 'く', ke: 'け', ko: 'こ', sa: 'さ', si: 'し', shi: 'し', su: 'す', se: 'せ', so: 'そ',
+    ta: 'た', ti: 'ち', chi: 'ち', tu: 'つ', tsu: 'つ', te: 'て', to: 'と', na: 'な', ni: 'に', nu: 'ぬ', ne: 'ね', no: 'の', ha: 'は', hi: 'ひ', hu: 'ふ', fu: 'ふ', he: 'へ', ho: 'ほ',
+    ma: 'ま', mi: 'み', mu: 'む', me: 'め', mo: 'も', ya: 'や', yu: 'ゆ', yo: 'よ', ra: 'ら', ri: 'り', ru: 'る', re: 'れ', ro: 'ろ', la: 'ら', li: 'り', lu: 'る', le: 'れ', lo: 'ろ',
+    wa: 'わ', wi: 'うぃ', we: 'うぇ', wo: 'を', ga: 'が', gi: 'ぎ', gu: 'ぐ', ge: 'げ', go: 'ご', za: 'ざ', zi: 'じ', ji: 'じ', zu: 'ず', ze: 'ぜ', zo: 'ぞ',
+    da: 'だ', di: 'ぢ', du: 'づ', de: 'で', do: 'ど', ba: 'ば', bi: 'び', bu: 'ぶ', be: 'べ', bo: 'ぼ', pa: 'ぱ', pi: 'ぴ', pu: 'ぷ', pe: 'ぺ', po: 'ぽ',
+    va: 'ゔぁ', vi: 'ゔぃ', vu: 'ゔ', ve: 'ゔぇ', vo: 'ゔぉ', fa: 'ふぁ', fi: 'ふぃ', fe: 'ふぇ', fo: 'ふぉ', ja: 'じゃ', ju: 'じゅ', je: 'じぇ', jo: 'じょ',
+    sha: 'しゃ', shu: 'しゅ', she: 'しぇ', sho: 'しょ', cha: 'ちゃ', chu: 'ちゅ', che: 'ちぇ', cho: 'ちょ', tsa: 'つぁ', thi: 'てぃ', dhi: 'でぃ', twu: 'とぅ',
+    xa: 'ぁ', xi: 'ぃ', xu: 'ぅ', xe: 'ぇ', xo: 'ぉ', xtu: 'っ', xtsu: 'っ', xya: 'ゃ', xyu: 'ゅ', xyo: 'ょ', nn: 'ん', "n'": 'ん', '-': 'ー',
+  };
+  for (const [c, k] of Object.entries({ k: 'き', s: 'し', t: 'ち', n: 'に', h: 'ひ', m: 'み', r: 'り', g: 'ぎ', z: 'じ', d: 'ぢ', b: 'び', p: 'ぴ', j: 'じ', c: 'ち' })) {
+    ROMA[`${c}ya`] = `${k}ゃ`; ROMA[`${c}yu`] = `${k}ゅ`; ROMA[`${c}yo`] = `${k}ょ`;
+  }
+  // romaji as typed on an English keyboard: kyou, gakkou, konnichiwa, sen'en, ra-men
+  function toKana(input) {
+    const s = input.toLowerCase().normalize('NFKC');
+    let out = '', i = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if (!/[a-z'\-]/.test(c)) { out += c; i++; continue; }
+      if (c !== 'n' && /[bcdfghjklmpqrstvwxyz]/.test(c) && s[i + 1] === c) { out += 'っ'; i++; continue; }
+      if (c === 'n' && (i + 1 >= s.length || !/[aiueoy'n]/.test(s[i + 1]))) { out += 'ん'; i++; continue; }
+      // konnichiwa: learners write one n for ん before a syllable that starts with n (an IME wants konnnichiwa)
+      if (c === 'n' && s[i + 1] === 'n' && /[aiueoy]/.test(s[i + 2] || '')) { out += 'ん'; i++; continue; }
+      let hit = false;
+      for (let len = 4; len >= 1; len--) {
+        const k = ROMA[s.slice(i, i + len)];
+        if (k) { out += k; i += len; hit = true; break; }
+      }
+      if (!hit) { out += c; i++; }
+    }
+    return out;
+  }
+  // Word cards also ask Whisper how well the word itself fits the recording (whisper.js, forced scoring), next to
+  // what it wrote and next to words one sound away. A short word said right often comes out as a near-homophone
+  // (二 as み, 十 as 2) but still scores close to that; said as はし, はち scores lower than はし does.
+  // The margins are tuned on real speakers (build/mictest/run-ja.mjs SWEEP=1).
+  const wordTexts = (w) => [...new Set([...forms(w), ...readings(w)])];
+  function wordRivals(w) {
+    const mine = new Set(readings(w).map(norm)), out = [];
+    for (const r of mine) {
+      for (const o of W) {
+        const ro = norm(o.r);
+        if (o.x || mine.has(ro) || ro.length !== r.length || out.includes(o)) continue;
+        let diff = 0;
+        for (let i = 0; i < r.length && diff < 2; i++) diff += r[i] !== ro[i];
+        if (diff === 1) out.push(o);
+      }
+    }
+    return out.sort((a, b) => a.l - b.l || a.i - b.i).slice(0, 8);
+  }
+  // what LD.hear scores: the word's own texts first, then each rival's reading
+  function wordChecks(w) {
+    const own = wordTexts(w);
+    return { texts: [...own, ...wordRivals(w).map((o) => o.r)], own: own.length };
+  }
+  const FIT = { free: 2, rival: 0.5 };   // chosen 2026-12-24 on 90 real recordings, confirmed on 87 others (mictest SWEEP)
+  const USE_FIT = true;
+  function fitsWord(fit, own) {
+    if (!fit) return false;
+    const me = Math.max(...fit.scores.slice(0, own)), rival = Math.max(-Infinity, ...fit.scores.slice(own));
+    return me >= fit.free - FIT.free && me >= rival + FIT.rival;
+  }
+  // SOUND-MATCH-END
+  const answerKana = (given) => norm(/[a-z]/i.test(given) ? toKana(given) : given);
+
+  // ---------- words ----------
+  const wordCard = (i, skill) => LD.card(`w:${i}:${skill}`);
+  // words below the starting level count as known, unless a quick check found a gap (levels.js)
+  let LV;
+  const introduced = (i) => !!wordCard(i, 'listen') || LV.assumed(i);
+  const LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
+  const CUTS = LEVELS.map((_, k) => W.filter((w) => w.l <= k + 1).length);
+  const kanjiCard = (c, skill) => LD.card(`k:${c}:${skill}`);
+  const kanjiMet = (c) => !!kanjiCard(c, 'meaning');
+  const kanjiOf = (s) => [...new Set([...s].filter((c) => K[c] && c !== '々'))];
+  const written = (w) => (w.uk ? w.r : w.s);          // usually-kana words are shown (and checked) in kana
+  const show = (w) => (w.x ? `～${written(w)}` : written(w));
+
+  // furigana: the kana in the word line up with the kana in its reading, so only the kanji runs get ruby
+  function ruby(surface, reading) {
+    if (!reading || !hasKanji(surface)) return esc(surface);
+    const runs = surface.match(/[\u4e00-\u9fff々ヶ]+|[^\u4e00-\u9fff々ヶ]+/g);
+    const re = new RegExp(`^${runs.map((r) => (hasKanji(r) ? '(.+?)' : `(${hira(r).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`)).join('')}$`);
+    const m = re.exec(hira(reading));
+    if (!m) return `<ruby>${esc(surface)}<rt>${esc(reading)}</rt></ruby>`;
+    return runs.map((r, i) => (hasKanji(r) ? `<ruby>${esc(r)}<rt>${esc(m[i + 1])}</rt></ruby>` : esc(r))).join('');
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const solid = (i) => LD.level(wordCard(i, 'read')) >= 2;
+  const wordHTML = (w, furi = true) => (furi && !w.uk ? ruby(show(w), w.r) : esc(show(w)));
+
+  function currentBand() {
+    for (let b = 1; b <= 5; b++) {
+      const ws = W.filter((w) => w.l === b);
+      if (ws.filter((w) => introduced(w.i)).length < ws.length * 0.9) return b;
+    }
+    return 5;
+  }
+  function nextNewWord() {
+    const q = (S.notes.queue || []).find((i) => !wordCard(i, 'listen'));   // gaps from the quick checks
+    if (q != null) return W[q];
+    S.notes.next = Math.max(S.notes.next || 0, LV.startCut());
+    while (S.notes.next < W.length && introduced(S.notes.next)) S.notes.next++;
+    return W[S.notes.next];
+  }
+  function distractors(w, n = 3) {
+    const pool = W.filter((x) => x.i !== w.i && Math.abs(x.l - w.l) <= 1 && x.m[0] !== w.m[0] && x.s !== w.s);
+    const near = pool.filter((x) => Math.abs(x.i - w.i) < 500);
+    return shuffle(near.length >= n ? near : pool).slice(0, n);
+  }
+
+  // ---------- sentences ----------
+  function sentenceHTML(sen, { furi = 'weak', target = -1 } = {}) {
+    return sen.k.map(([tok, rd, x]) => {
+      const want = rd && (furi === 'all' || (furi === 'weak' && (x < 0 || !solid(x))));
+      const inner = want ? ruby(tok, rd) : esc(tok);
+      if (x === -2) return inner;
+      const cls = x === target ? 'tok hit' : x === -1 || (x >= 0 && !introduced(x)) ? 'tok new' : 'tok';
+      return `<span class="${cls}" data-i="${x}" data-t="${esc(tok)}" data-r="${esc(rd)}">${inner}</span>`;
+    }).join('');
+  }
+  const sentenceReading = (sen) => sen.k.map(([tok, rd]) => rd || tok).join('');
+  function glossOnClick(el) {
+    el.addEventListener('click', (e) => {
+      const t = e.target.closest('.tok');
+      if (!t) return;
+      document.querySelectorAll('.gloss').forEach((g) => g.remove());
+      const i = +t.dataset.i, w = i >= 0 ? W[i] : null;
+      LD.say(w ? w.s : t.dataset.t, { force: true });
+      const box = h('div', { class: 'gloss' }, h('b', { html: w ? wordHTML(w) : ruby(t.dataset.t, t.dataset.r) }), ' ',
+        h('div', {}, w ? `${w.m.slice(0, 3).join('; ')} · ${BANDS[w.l]}` : 'not in the JLPT list'));
+      t.append(box);
+      setTimeout(() => box.remove(), 4500);
+    });
+  }
+  function sentencesWith(pred, { maxUnknown = 1 } = {}) {
+    const band = currentBand(), out = [];
+    for (let si = 0; si < SEN.length; si++) {
+      const s = SEN[si];
+      if (s.l > band) break;
+      if (!pred(s, si)) continue;
+      let unknown = 0;
+      for (const [, , x] of s.k) if (x === -1 || (x >= 0 && !introduced(x))) unknown++;
+      if (unknown <= maxUnknown) out.push(si);
+    }
+    return out;
+  }
+
+  // ---------- kanji ----------
+  // KANJIDIC writes okurigana after a dot (ひと.つ) and affixes with a dash (-び)
+  const kun = (r) => r.replace(/^-|-$/g, '…').replace(/\.(.+)$/, '($1)');
+  function kanjiInfo(c, { words: nWords = 4 } = {}) {
+    const d = K[c];
+    if (!d) return null;
+    const uses = (d.w || []).map((i) => W[i]).filter(Boolean).slice(0, nWords);
+    return h('div', { class: 'kinfo' },
+      h('div', { class: 'big' }, c),
+      h('div', {},
+        h('div', { class: 'km' }, d.m.join(', ') || '—', h('span', { class: 'tag' }, BANDS[d.l] || ''), d.st ? h('span', { class: 'dim small' }, ` ${d.st} stroke${d.st === 1 ? '' : 's'}`) : ''),
+        d.on.length ? h('div', { class: 'kr' }, h('small', {}, 'ON'), ' ', d.on.map(kata).join('、')) : null,
+        d.kun.length ? h('div', { class: 'kr' }, h('small', {}, 'kun'), ' ', d.kun.map(kun).join('、')) : null,
+        uses.length ? h('div', { class: 'uses' }, uses.map((w) => h('span', { class: 'use', onclick: () => LD.say(w.s, { force: true }), title: w.m[0], html: `${wordHTML(w)} <small>${esc(w.m[0])}</small>` }))) : null));
+  }
+  function strokeAnim(box, c, size = 150, loop = true) {
+    if (!window.HanziWriter || !K[c] || !K[c].n) return null;
+    const css = getComputedStyle(document.body);
+    const hw = HanziWriter.create(box, c, {
+      width: size, height: size, padding: 6, strokeColor: css.getPropertyValue('--ink').trim(), outlineColor: css.getPropertyValue('--faint').trim(),
+      strokeAnimationSpeed: 0.9, delayBetweenStrokes: 200, delayBetweenLoops: 2500, charDataLoader: (c2, onLoad) => LD.strokesFor(c2, K[c2].l).then(onLoad),
+    });
+    if (loop) hw.loopCharacterAnimation(); else hw.animateCharacter();
+    return hw;
+  }
+  function kanjiDistractors(c, n = 3) {
+    const d = K[c];
+    const pool = Object.keys(K).filter((x) => x !== c && K[x].m.length && Math.abs(K[x].l - d.l) <= 1 && K[x].m[0] !== d.m[0]);
+    const met = pool.filter(kanjiMet);
+    return shuffle(met.length >= n * 2 ? met : pool).slice(0, n);
+  }
+
+  // ---------- the stage ----------
+  let gen = 0, mode = 'study';
+  function clear() { ui.stage.innerHTML = ''; LD.keys(null); document.querySelectorAll('.gloss').forEach((g) => g.remove()); }
+  const card = (...kids) => { const c = h('div', { class: 'card' }, ...kids); ui.stage.append(c); return c; };
+  document.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() === 'r' && !(e.target instanceof HTMLInputElement)) { const b = ui.stage.querySelector('.speak'); if (b) b.click(); }
+  });
+  function done(ok) { LD.answered(ok); LD.active(); refresh(); }
+  LV = LD.levels({ key: 'ja', W, labels: LEVELS, cuts: CUTS, notes: Object.fromEntries(LEVELS.map((l, k) => [l, LD.t(`jlpt.${k + 1}`)])),
+    show: (w) => wordHTML(w), say: (w) => LD.say(w.r), learned: (i) => !!wordCard(i, 'listen'), card, done, distractors: (w) => distractors(w),
+    onStart: () => { if (mode === 'study') run('study'); else refresh(); } });
+  function feedback(r, html) { return h('div', { class: `feedback ${r.ok ? (r.partial ? 'close' : 'ok') : r.partial ? 'close' : 'no'}`, html }); }
+  const wordLine = (w) => `<span class="big">${wordHTML(w)}</span> ${esc(w.m.slice(0, 3).join('; '))}`;
+
+  // ---------- kanji tasks ----------
+  async function kanjiIntro(c, forWord = null) {
+    const anim = h('div', { class: 'kanim' });
+    const k = card(h('div', { class: 'kind' }, `New kanji · ${BANDS[K[c].l]}`), h('div', { class: 'kintro' }, anim, kanjiInfo(c, { words: 5 })),
+      forWord ? h('div', { class: 'sub' }, 'Coming up in ', h('b', { html: wordHTML(forWord) }), ` (${forWord.m[0]})`) : null);
+    strokeAnim(anim, c, 200);
+    await LD.next(k, { label: 'Got it' });
+    LD.grade(`k:${c}:meaning`, 3);
+  }
+  async function kanjiMeaningTask(c) {
+    const opts = shuffle([c, ...kanjiDistractors(c)]);
+    const k = card(h('div', { class: 'kind' }, 'Kanji: what does it mean?'), h('div', { class: 'prompt jabig' }, c));
+    const r = await LD.choice(k, opts, opts.indexOf(c), { label: (x) => K[x].m.slice(0, 2).join(', ') });
+    LD.grade(`k:${c}:meaning`, LD.gradeOf(r, { fast: 3000 })); done(r.ok);
+    k.append(h('div', { class: `feedback ${r.ok ? 'ok' : 'no'}` }, kanjiInfo(c, { words: 3 })));
+    await LD.next(k, { auto: r.ok ? 1800 : 0 });
+  }
+  async function writeTask(c) {
+    const d = K[c];
+    const w = (d.w || []).map((i) => W[i]).find((x) => introduced(x.i)) || W[(d.w || [])[0]];
+    const box = h('div', { class: 'writer' });
+    const status = h('span', { class: 'sub' }, 'Draw it stroke by stroke with the mouse');
+    let hinted = false, writer;
+    const outline = h('button', { class: 'ghost', onclick: () => { hinted = true; writer.showOutline(); } }, 'Show outline');
+    const k = card(h('div', { class: 'kind' }, 'Write it'),
+      h('div', { class: 'meaning' }, h('b', {}, d.m.join(', ')), d.on.length ? h('span', { class: 'dim' }, `  ${d.on.map(kata).join('、')}`) : ''),
+      w ? h('div', { class: 'sub' }, 'as in ', h('span', { html: ruby(w.s, w.r).replace(c, `<b class="blank">＿</b>`) }), ` (${w.m[0]})`) : null,
+      box, h('div', { class: 'wtools' }, status, outline));
+    const css = getComputedStyle(document.body);
+    const accent = css.getPropertyValue('--accent').trim();
+    // the pad takes the room left on screen (up to 300 px), so the instruction under it and "Show outline" stay in
+    // view on short screens too (125 % scaling on a laptop): 56 is the stage's own padding, 20 to spare
+    const stage = k.closest('.stage');
+    const size = Math.round(Math.max(140, Math.min(300, stage ? stage.clientHeight - 56 - k.offsetHeight - 20 : 300)));
+    writer = HanziWriter.create(box, c, {
+      width: size, height: size, padding: 10, showCharacter: false, showOutline: false, strokeColor: css.getPropertyValue('--ink').trim(), drawingColor: accent,
+      highlightColor: accent, outlineColor: css.getPropertyValue('--faint').trim(), drawingWidth: Math.round(22 * size / 300), showHintAfterMisses: 2,
+      charDataLoader: (c2, onLoad) => LD.strokesFor(c2, K[c2].l).then(onLoad),
+    });
+    const r = await new Promise((res) => {
+      const t0 = performance.now();
+      writer.quiz({ onComplete: ({ totalMistakes }) => res({ ok: totalMistakes <= 3, hinted: hinted || totalMistakes > 0, mistakes: totalMistakes, ms: performance.now() - t0 }) });
+    });
+    status.textContent = r.mistakes ? `${r.mistakes} slip${r.mistakes === 1 ? '' : 's'}` : 'Perfect';
+    LD.grade(`k:${c}:write`, r.ok ? (r.hinted ? 2 : 3) : 1); done(r.ok);
+    if (w) LD.say(w.s);
+    await LD.next(k, { auto: r.ok ? 1200 : 0 });
+  }
+
+  // ---------- word tasks ----------
+  async function introTask(w) {
+    for (const c of w.uk ? [] : kanjiOf(w.s)) {
+      if (!kanjiMet(c) && K[c].m.length) { await kanjiIntro(c, w); clear(); }
+    }
+    const ex = w.ex >= 0 ? SEN[w.ex] : null;
+    const c = card(
+      h('div', { class: 'kind' }, `New word · ${BANDS[w.l]}`),
+      h('div', { class: 'prompt jabig', html: wordHTML(w) }),
+      h('div', { class: 'sub' }, h('span', { class: 'reading' }, w.r), ' ', LD.speakBtn(w.s), w.sv ? h('span', { class: 'tag' }, '+ する verb') : ''),
+      h('div', { class: 'meaning' }, w.m.slice(0, 3).join(' · ')),
+      w.uk ? h('div', { class: 'sub' }, 'Usually written in kana; the kanji is ', w.s) : w.alt ? h('div', { class: 'sub' }, 'Also written ', w.alt.join('、')) : null,
+      !w.uk && kanjiOf(w.s).length ? h('div', { class: 'kchips' }, kanjiOf(w.s).map((k) => h('span', { class: 'kchip', title: K[k].m.join(', ') }, h('b', {}, k), h('small', {}, K[k].m[0] || '')))) : null,
+      ex ? h('div', { class: 'example' }, h('div', { class: 'jasen', html: sentenceHTML(ex, { furi: 'all', target: w.i }) }), h('div', { class: 'dim' }, ex.e), LD.speakBtn(ex.j, { rate: 0.85 })) : null,
+    );
+    if (ex) glossOnClick($('.jasen', c));
+    LD.say(w.s, { force: true }).then(() => ex && sleep(400).then(() => mode === 'study' && LD.say(ex.j, { rate: 0.85 })));
+    await LD.next(c, { label: 'Got it' });
+    LD.grade(`w:${w.i}:read`, 3);
+    clear();
+    await listenTask(w, true);
+  }
+  async function listenTask(w, first) {
+    const opts = shuffle([w, ...distractors(w)]);
+    const c = card(h('div', { class: 'kind' }, first ? 'Check: what did you hear?' : 'Listen'), h('div', { class: 'prompt' }, LD.speakBtn(w.s)), h('div', { class: 'sub' }, 'Pick the meaning'));
+    LD.say(w.s, { force: true });
+    const r = await LD.choice(c, opts, opts.indexOf(w), { label: (x) => x.m[0] });
+    LD.grade(`w:${w.i}:listen`, LD.gradeOf(r, { fast: 3500 })); done(r.ok);
+    c.append(feedback(r, wordLine(w)));
+    if (!r.ok) LD.say(w.s, { force: true });
+    await LD.next(c, { auto: r.ok ? 1200 : 0 });
+  }
+  function checkReading(given, w) {
+    const g = answerKana(given), want = readings(w).map(norm);
+    if (want.includes(g)) return { ok: true };
+    // the usual slips: a missing small っ, or a long vowel typed short (きょう / きょ)
+    const loose = (s) => s.replace(/っ/g, '').replace(/([あいうえお])\1/g, '$1').replace(/([おこそとのほもよろごぞどぼぽょ])う/g, '$1').replace(/([えけせてねへめれげぜでべぺ])い/g, '$1');
+    if (want.some((x) => loose(x) === loose(g))) return { ok: true, partial: true, message: `Nearly: it's ${readings(w)[0]} (watch the small っ and long vowels)` };
+    return { ok: false, message: g !== given ? `You wrote ${g}` : '' };
+  }
+  async function readTask(w) {
+    if (!hasKanji(written(w))) return meaningTask(w);
+    const c = card(h('div', { class: 'kind' }, 'Read it'), h('div', { class: 'prompt jabig' }, show(w)), h('div', { class: 'sub' }, 'Type the reading, in romaji or kana'));
+    const r = await LD.typeIn(c, { placeholder: 'e.g. taberu or たべる', check: (g) => checkReading(g, w), lang: 'ja' });
+    LD.grade(`w:${w.i}:read`, LD.gradeOf(r, { fast: 5000, slow: 15000 })); done(r.ok);
+    c.append(feedback(r, `${wordLine(w)}${r.message ? `<br>${esc(r.message)}` : ''}`));
+    LD.say(w.s);
+    await LD.next(c, { auto: r.ok && !r.partial ? 1500 : 0 });
+  }
+  async function meaningTask(w) {
+    const opts = shuffle([w, ...distractors(w)]);
+    const c = card(h('div', { class: 'kind' }, 'What does it mean?'), h('div', { class: 'prompt jabig' }, show(w)));
+    const r = await LD.choice(c, opts, opts.indexOf(w), { label: (x) => x.m[0] });
+    LD.grade(`w:${w.i}:read`, LD.gradeOf(r, { fast: 3500 })); done(r.ok);
+    c.append(feedback(r, wordLine(w)));
+    LD.say(w.s);
+    await LD.next(c, { auto: r.ok ? 1200 : 0 });
+  }
+  async function recallTask(w) {
+    const c = card(h('div', { class: 'kind' }, 'Say it in Japanese'), h('div', { class: 'prompt small' }, w.m[0]),
+      h('div', { class: 'sub' }, w.m.slice(1, 3).join(' · '), w.sv ? ' · a する verb' : ''));
+    let r;
+    const typeIt = () => LD.typeIn(c, { placeholder: 'reading in romaji or kana', check: (g) => checkReading(g, w), lang: 'ja' });
+    if (LD.canListen()) {
+      const status = h('div', { class: 'sub' });
+      const typeInstead = h('button', { class: 'ghost' }, 'Type it instead');
+      const talk = h('button', { class: 'primary' }, '● Speak');
+      c.append(h('div', { class: 'row end' }, typeInstead, talk), status);
+      r = await new Promise((res) => {
+        const t0 = performance.now();
+        LD.keys((e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); talk.click(); } });
+        talk.onclick = async () => {
+          talk.disabled = true; status.textContent = 'Listening…';
+          try {
+            const chk = USE_FIT ? wordChecks(w) : { texts: [], own: 0 };
+            // the scoring only runs when the written answer isn't already the word: most right answers skip it
+            const alts = await LD.hear(CODE, 6000, w.s, { texts: chk.texts, skip: (t) => heardWord(t, w) });
+            const hit = alts.some((a) => heardWord(a, w)) || (USE_FIT && fitsWord(alts.fit, chk.own));
+            status.textContent = alts.length ? `Heard: ${alts[0]}` : 'Didn’t catch that.';
+            if (!alts.length) { talk.disabled = false; return; }
+            const logId = LD.log({ kind: 'word', target: w.s, reading: w.r, heard: alts[0], ok: hit });
+            res(hit ? { ok: true, ms: performance.now() - t0 } : { ok: false, heard: alts[0], ms: performance.now() - t0, logId });
+          } catch (e) { status.textContent = e.message + ' — type it instead.'; typeInstead.click(); }
+        };
+        typeInstead.onclick = async () => { talk.remove(); typeInstead.remove(); res(await typeIt()); };
+      });
+    } else {
+      r = await typeIt();
+    }
+    const fb = feedback(r, `${wordLine(w)}${r.message ? `<br>${esc(r.message)}` : ''}`);
+    c.append(fb);
+    LD.say(w.s, { force: true });
+    if (!r.ok && r.heard) {
+      // speech recognition can mishear a learner; let them overrule it after listening
+      fb.append(h('div', { class: 'row' }, h('button', { class: 'ghost', onclick: (e) => { r.ok = true; r.partial = true; e.target.disabled = true; fb.className = 'feedback close'; r.logId?.then((id) => LD.logUpdate(id, { overruled: true })); } }, 'I said it right')));
+    }
+    await LD.next(c, { auto: r.ok && !r.partial ? 1500 : 0 });
+    LD.grade(`w:${w.i}:recall`, LD.gradeOf(r, { fast: 5000, slow: 15000 })); done(r.ok);
+  }
+
+  // ---------- graded input ----------
+  async function readingTask() {
+    const pool = sentencesWith((s) => s.k.length >= 3);
+    if (!pool.length) return emptyNotice('Reading starts after your first words.');
+    const sen = SEN[pick(pool.slice(-200))];
+    const c = card(h('div', { class: 'kind' }, 'Read'), h('div', { class: 'jasen big', html: sentenceHTML(sen) }),
+      h('div', { class: 'sub' }, 'Click a word for its meaning. Furigana show only over words you don’t know well yet.'));
+    glossOnClick($('.jasen', c));
+    const reveal = h('div', { class: 'feedback', style: { display: 'none' } }, sen.e, ' ', LD.speakBtn(sen.j, { rate: 0.9 }));
+    c.append(reveal);
+    await LD.next(c, { label: 'Show the meaning' });
+    reveal.style.display = '';
+    LD.say(sen.j, { rate: 0.9 });
+    const g = await LD.rate(c, ['Didn’t get it', 'Partly', 'Understood', 'Easy']);
+    done(g >= 3);
+  }
+  async function listeningTask() {
+    const pool = sentencesWith((s) => s.k.length >= 3, { maxUnknown: 0 });
+    if (pool.length < 4) return emptyNotice('Listening starts after your first words.');
+    const sen = SEN[pick(pool.slice(-150))];
+    const opts = shuffle([sen, ...shuffle(pool.filter((x) => SEN[x].e !== sen.e)).slice(0, 3).map((x) => SEN[x])]);
+    const c = card(h('div', { class: 'kind' }, 'Listen'), h('div', { class: 'prompt' }, LD.speakBtn(sen.j, { rate: 0.9 })), h('div', { class: 'sub' }, 'What did you hear?'));
+    LD.say(sen.j, { rate: 0.9, force: true });
+    const r = await LD.choice(c, opts, opts.indexOf(sen), { label: (x) => x.e });
+    done(r.ok);
+    c.append(h('div', { class: `feedback ${r.ok ? 'ok' : 'no'}` }, h('div', { class: 'jasen', html: sentenceHTML(sen, { furi: 'all' }) })));
+    glossOnClick($('.feedback .jasen', c));
+    await LD.next(c);
+  }
+  async function shadowTask() {
+    const pool = sentencesWith((s) => s.k.length >= 3 && s.j.length <= 16, { maxUnknown: 0 });
+    if (!pool.length) return emptyNotice('Speaking practice starts after your first words.');
+    const sen = SEN[pick(pool.slice(-150))];
+    const status = h('div', { class: 'sub' }, 'Listen, then say the whole sentence.');
+    const c = card(h('div', { class: 'kind' }, 'Shadowing'), h('div', { class: 'jasen big', html: sentenceHTML(sen, { furi: 'all' }) }),
+      h('div', { class: 'sub' }, sen.e, ' ', LD.speakBtn(sen.j, { rate: 0.85 })), status);
+    glossOnClick($('.jasen', c));
+    LD.say(sen.j, { rate: 0.85, force: true });
+    if (!LD.canListen()) {
+      const r = await LD.selfCheck(c, sen.j, { rate: 0.85, maxMs: 12000 });
+      if (r) { done(r.ok); return LD.next(c); }
+      status.textContent = 'Say it along with the voice a few times, then rate yourself.';
+      const g = await LD.rate(c, ['Couldn’t', 'Stumbled', 'Said it', 'Smooth']);
+      return done(g >= 3);
+    }
+    const talk = h('button', { class: 'primary' }, '● Speak');
+    c.append(h('div', { class: 'row end' }, talk));
+    const ok = await new Promise((res) => {
+      LD.keys((e) => { if (e.key === ' ') { e.preventDefault(); talk.click(); } });
+      talk.onclick = async () => {
+        talk.disabled = true; status.textContent = 'Listening…';
+        try {
+          // the sentence as Whisper's hint: tested on real voices, it writes what was said, not the hint
+          const alts = await LD.hear(CODE, 9000, sen.j);
+          const best = alts.map((a) => ({ a, m: shadowScore(a, sen) })).sort((x, y) => y.m.ok - x.m.ok || y.m.score - x.m.score)[0] || { a: '', m: shadowScore('', sen) };
+          const marked = best.m.parts.map((p) => `<span class="${p.hit ? 'good' : 'bad'}">${esc(p.tok)}</span>`).join('');
+          status.innerHTML = `Heard: ${esc(best.a || '…')}<br><span class="jasen">${marked}</span> — ${Math.round(100 * best.m.score)}%`;
+          LD.log({ kind: 'sentence', target: sen.j, heard: alts[0] || '', score: Math.round(100 * best.m.score) / 100, ok: alts.length > 0 && best.m.ok });
+          if (!alts.length) { talk.disabled = false; return; }
+          res(best.m.ok);
+        } catch (e) { status.textContent = e.message; res(null); }
+      };
+    });
+    if (ok != null) done(ok);
+    await LD.next(c);
+  }
+  function emptyNotice(text) {
+    card(h('div', { class: 'notice' }, h('h2', {}, 'まだです'), h('p', {}, text)));
+    return LD.sleep(1e9);
+  }
+
+  // ---------- choosing what comes next ----------
+  // kanji to write: N5–N3 kanji whose meaning card is solid
+  const writeKanji = () => Object.keys(S.cards).map((id) => id.match(/^k:(.):meaning$/)).filter(Boolean).map((m) => m[1])
+    .filter((c) => K[c] && K[c].n && K[c].l <= 3 && !kanjiCard(c, 'write') && LD.level(kanjiCard(c, 'meaning')) >= 2);
+  function upgrades() {
+    let n = 0;
+    for (const id of Object.keys(S.cards)) if (id.endsWith(':recall') || id.endsWith(':write')) if (S.cards[id].first >= Date.now() - 20 * 3600e3) n++;
+    if (n >= 10) return null;
+    for (const [id, c] of Object.entries(S.cards)) {
+      const m = id.match(/^w:(\d+):read$/);
+      if (m && c.step < 0 && c.s >= 3 && !wordCard(+m[1], 'recall')) return () => recallTask(W[+m[1]]);
+    }
+    const c = writeKanji()[0];
+    return c ? () => writeTask(c) : null;
+  }
+  function taskFor(id) {
+    const [kind, key, skill] = id.split(':');
+    if (kind === 'w') return { listen: listenTask, read: readTask, recall: recallTask }[skill].bind(null, W[+key]);
+    if (kind === 'k') return skill === 'write' ? () => writeTask(key) : () => kanjiMeaningTask(key);
+    return () => sleep(0);
+  }
+  let practiceTurn = 0;
+  let studyN = 0;
+  function nextStudy() {
+    if (LV.needsSetup()) return LV.setupTask;
+    const due = LD.dueCards();
+    if (due.length) return taskFor(due[0]);
+    const chk = studyN++ % 4 === 0 && LV.nextCheck();
+    if (chk) return () => LV.checkTask(chk);
+    const learning = Object.values(S.cards).filter((c) => c.s < 1 || c.step >= 0).length;
+    if (LD.newToday() < S.settings.newPerDay && learning < 25) {
+      const w = nextNewWord();
+      if (w) return () => introTask(w);
+    }
+    const up = upgrades();
+    if (up) return up;
+    const list = [readingTask, listeningTask, readingTask, LD.canSpeak() ? shadowTask : listeningTask];
+    return list[practiceTurn++ % list.length];
+  }
+  // kanji mode: due kanji first, then kanji from words already met, then the next kanji of the current band
+  function nextKanji() {
+    const due = LD.dueCards('k:');
+    if (due.length) return taskFor(due[0]);
+    const fromWords = W.filter((w) => introduced(w.i) && !w.uk).flatMap((w) => kanjiOf(w.s)).find((c) => !kanjiMet(c) && K[c].m.length);
+    const band = currentBand();
+    const next = fromWords || Object.keys(K).filter((c) => K[c].l <= band && !kanjiMet(c) && K[c].m.length).sort((a, b) => K[a].l - K[b].l || K[a].f - K[b].f)[0];
+    if (next && LD.newToday() < S.settings.newPerDay * 2) return () => kanjiIntro(next);
+    const met = Object.keys(K).filter(kanjiMet);
+    if (met.length >= 4) return () => kanjiMeaningTask(pick(met));
+    return next ? () => kanjiIntro(next) : () => emptyNotice('All the kanji so far are done.');
+  }
+  function nextFor(m) {
+    if (m === 'study') return nextStudy();
+    if (m === 'kanji') return nextKanji();
+    if (m === 'read') return readingTask;
+    if (m === 'listen') return listeningTask;
+    if (m === 'speak') return shadowTask;
+    if (m === 'write') {
+      const due = LD.dueCards('k:').filter((id) => id.endsWith(':write'));
+      if (due.length) return taskFor(due[0]);
+      const c = writeKanji()[0] || Object.keys(K).find((x) => kanjiMet(x) && K[x].n && !LD.isDue(kanjiCard(x, 'write')) && !kanjiCard(x, 'write'));
+      if (c) return () => writeTask(c);
+      return () => emptyNotice('Kanji to write appear once you know their meanings.');
+    }
+  }
+  async function run(m) {
+    const my = ++gen;
+    mode = m; LD.setMode(m);
+    while (my === gen) {
+      clear();
+      const task = nextFor(m);
+      try { await task(); } catch (e) { console.error(e); card(h('div', { class: 'notice' }, h('p', {}, 'Something went wrong: ' + e.message))); await sleep(1500); }
+      if (my !== gen) return;
+    }
+  }
+  LD.on('mode', (m) => run(m));
+
+  // ---------- side panels ----------
+  let leftTab = 'path';
+  function refresh() {
+    const band = currentBand();
+    const ws = W.filter((w) => w.l === band);
+    LD.hud({ due: LD.dueCards().length, levelText: BANDS[band], levelPct: ws.filter((w) => introduced(w.i)).length / ws.length });
+    renderLeft(); renderRight();
+  }
+  const KANA_ROWS = ['あいうえお', 'かきくけこ', 'さしすせそ', 'たちつてと', 'なにぬねの', 'はひふへほ', 'まみむめも', 'や ゆ よ', 'らりるれろ', 'わ を ん',
+    'がぎぐげご', 'ざじずぜぞ', 'だぢづでど', 'ばびぶべぼ', 'ぱぴぷぺぽ'];
+  function renderLeft() {
+    const L = ui.left; L.innerHTML = '';
+    L.append(h('div', { class: 'subtabs' }, [['path', 'Path'], ['kanji', 'Kanji'], ['kana', 'Kana'], ['words', 'Words']]
+      .map(([id, label]) => h('button', { class: leftTab === id ? 'on' : '', onclick: () => { leftTab = id; renderLeft(); } }, label))));
+    if (leftTab === 'path') {
+      const band = currentBand(), steps = [];
+      for (let b = 1; b <= 5; b++) {
+        const ws = W.filter((w) => w.l === b), ks = Object.keys(K).filter((c) => K[c].l === b);
+        const intro = ws.filter((w) => introduced(w.i)).length, kmet = ks.filter(kanjiMet).length;
+        const state = intro >= ws.length * 0.9 ? 'done' : b === band ? 'now' : b > band ? 'locked' : '';
+        steps.push(h('div', { class: `step ${state}` }, h('span', { class: 'dot' }, state === 'done' ? '✓' : BANDS[b]),
+          h('div', {}, `JLPT ${BANDS[b]} `, h('small', {}, b - 1 < LEVELS.indexOf(LV.start) ? LV.bandInfo(b - 1).text : `${intro} / ${ws.length} words · ${kmet} / ${ks.length} kanji`),
+            h('div', { class: 'bar' }, h('i', { style: { width: `${100 * intro / ws.length}%` } })))));
+      }
+      L.append(LD.section('N5 to N1', h('div', { class: 'path' }, steps)), LV.startPicker(),
+        LD.section('How it works', h('p', { class: 'dim small' }, 'Words come in JLPT order, each with its kanji first. Every word is practised as separate skills: hearing it, reading it, and saying it from memory. Kanji are practised on their own and, up to N3, written stroke by stroke. Each card comes back just before you would forget it; wrong answers come back within minutes.')));
+    } else if (leftTab === 'kanji') {
+      const band = currentBand();
+      const ks = Object.keys(K).filter((c) => K[c].l === band).sort((a, b) => K[a].f - K[b].f);
+      L.append(LD.section(`${BANDS[band]} kanji (${ks.filter(kanjiMet).length} / ${ks.length})`, h('p', { class: 'dim small' }, 'Click one to see it. Colour = how well you know it.'),
+        h('div', { class: 'kgrid' }, ks.map((c) => {
+          const lv = LD.level(kanjiCard(c, 'meaning'));
+          return h('button', { class: `kg l${kanjiMet(c) ? lv : 0}`, title: K[c].m.join(', '), onclick: () => showKanji(c) }, c);
+        }))));
+    } else if (leftTab === 'kana') {
+      L.append(LD.section('Kana', h('p', { class: 'dim small' }, 'Click to hear. Hover for katakana.'),
+        h('div', { class: 'kana' }, KANA_ROWS.map((row) => h('div', { class: 'krow' }, [...row].map((ch) => (ch === ' ' ? h('span') : h('button', { title: kata(ch), onclick: () => LD.say(ch, { force: true }) }, ch))))))));
+    } else {
+      const recent = Object.entries(S.cards).filter(([id]) => /^w:\d+:listen$/.test(id)).sort((a, b) => b[1].first - a[1].first).slice(0, 60);
+      L.append(LD.section(`Your words (${Object.keys(S.cards).filter((id) => /^w:\d+:listen$/.test(id)).length})`,
+        h('div', { class: 'wlist' }, recent.map(([id]) => {
+          const w = W[+id.split(':')[1]];
+          return h('div', { class: 'wl', onclick: () => LD.say(w.s, { force: true }) }, h('b', { html: wordHTML(w, !solid(w.i)) }), h('span', { class: 'dim' }, w.m[0]), h('i', { class: `lv l${LD.level(wordCard(w.i, 'read'))}` }));
+        }))));
+    }
+  }
+  function showKanji(c) {
+    const d = h('dialog', { class: 'settings kdialog' });
+    const anim = h('div', { class: 'kanim' });
+    d.append(h('div', { class: 'kintro' }, anim, kanjiInfo(c, { words: 6 })), h('div', { class: 'row end' }, h('button', { class: 'primary', onclick: () => d.close() }, 'Close')));
+    d.addEventListener('close', () => d.remove());
+    document.body.append(d);
+    d.showModal();
+    strokeAnim(anim, c, 180);
+  }
+  const BEYOND = [
+    '',
+    'N5: watch Comprehensible Japanese (YouTube) and read Tadoku free graded readers, level 0–1. Say every new word out loud.',
+    'N4: NHK News Web Easy for a few minutes a day, and a language partner on HelloTalk or a tutor on italki once a week.',
+    'N3: Satori Reader or graded readers level 2–3, slice-of-life anime with Japanese subtitles, and Bunpro for grammar.',
+    'N2: native YouTube, podcasts and manga with furigana; write a short diary in Japanese and have it corrected.',
+    'N1: novels, news and dramas without subtitles; keep the desk for the rare words and kanji it brings up.',
+  ];
+  function renderRight() {
+    const R = ui.right; R.innerHTML = '';
+    // kanji of the day: the next kanji from words already met that hasn't been featured
+    const day = LD.today();
+    if (!S.notes.kod[day]) {
+      const featured = new Set(Object.values(S.notes.kod));
+      const met = W.filter((w) => introduced(w.i) && !w.uk).flatMap((w) => kanjiOf(w.s));
+      S.notes.kod[day] = met.find((c) => K[c].m.length && !featured.has(c)) || Object.keys(K).filter((c) => K[c].l === 1).find((c) => !featured.has(c)) || '日';
+      LD.save();
+    }
+    const kc = S.notes.kod[day];
+    const anim = h('div', { class: 'cod' });
+    R.append(LD.section('今日の漢字 · Kanji of the day', anim, kanjiInfo(kc) || ''));
+    strokeAnim(anim, kc, 150);
+    const r = LD.dayRec(), words = Object.keys(S.cards).filter((id) => /^w:\d+:listen$/.test(id)).length;
+    const solidN = Object.entries(S.cards).filter(([id, c]) => /:read$/.test(id) && LD.level(c) >= 3).length;
+    R.append(LD.section('Today',
+      h('div', { class: 'stat' }, 'Answers', h('b', {}, `${r.answers}${r.answers ? ` · ${Math.round(100 * r.right / r.answers)}% right` : ''}`)),
+      h('div', { class: 'stat' }, 'Study time', h('b', {}, `${Math.round(r.secs / 60)} min`)),
+      h('div', { class: 'stat' }, 'New today', h('b', {}, `${r.new}`)),
+      h('div', { class: 'stat' }, 'Words met · solid', h('b', {}, `${words} · ${solidN}`)),
+      h('div', { class: 'stat' }, 'Kanji met', h('b', {}, `${Object.keys(S.cards).filter((id) => /^k:.:meaning$/.test(id)).length}`))));
+    R.append(LD.section('Last 18 weeks', LD.heatmap()));
+    R.append(LD.section('Beyond the desk', h('p', { class: 'dim small' }, BEYOND[currentBand()])));
+  }
+
+  refresh();
+  setInterval(refresh, 60e3);
+  run('study');
+  window.JA = { toKana, norm, checkReading, heardWord, shadowScore, ruby, W, K, SEN };
+})();
