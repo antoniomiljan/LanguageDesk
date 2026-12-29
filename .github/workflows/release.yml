@@ -18,9 +18,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # the SDK in global.json, so the runtime pack is the same .NET patch as on the dev PC
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: Word data and speech model (build/data.txt)
         run: bash build/fetch-data.sh
