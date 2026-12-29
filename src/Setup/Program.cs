@@ -87,6 +87,11 @@ namespace LanguageDeskSetup
                 Log("install failed: " + e);
                 return 1;
             }
+            finally
+            {
+                if (installer.WasRunning)
+                    Installer.StartAgain(dir);
+            }
         }
 
         // always its own folder, so uninstalling can remove all of it

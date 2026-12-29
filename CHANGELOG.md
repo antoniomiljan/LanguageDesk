@@ -10,6 +10,8 @@ What's new in each release of LanguageDesk. A release's notes on GitHub are its 
 - A language added later now gets its Windows voice offered too (before, only the first start offered voices), and
   the offer names only the voices that are missing.
 - After the voices install, the open desk speaks with them straight away, without restarting LanguageDesk.
+- Running Setup while LanguageDesk is open (to add a language or update) now opens it again afterwards, with the
+  desk you had open, even if Setup fails partway. Before, the desk closed and stayed closed.
 - German: 42 of the rarer C1 words swapped places with a neighbour in the learning order.
 
 For developers: the word data can be rebuilt from its sources (`build/fetch-sources.sh`, then `build/build-data.sh`),

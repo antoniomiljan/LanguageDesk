@@ -142,7 +142,7 @@ namespace LanguageDeskSetup
                 }
 
                 Progress("Installing…", 0.92);
-                QuitRunning(dir);
+                WasRunning = QuitRunning(dir);
                 Directory.CreateDirectory(dir);
                 foreach (var p in todo)
                 {
@@ -240,10 +240,14 @@ namespace LanguageDeskSetup
             }
         }
 
-        // A running LanguageDesk is asked to quit (it puts the person's wallpaper back), then made to
-        public static void QuitRunning(string dir)
+        // A running LanguageDesk is asked to quit (it puts the person's wallpaper back), then made to if it hasn't;
+        // true when one was running
+        public static bool QuitRunning(string dir)
         {
             var exe = Path.Combine(dir, "LanguageDesk.exe");
+            var root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
+            bool Ours(Process p) { try { return p.MainModule.FileName.StartsWith(root, StringComparison.OrdinalIgnoreCase); } catch { return false; } }
+            var running = Process.GetProcessesByName("LanguageDesk").Any(Ours);
             if (File.Exists(exe))
                 try
                 {
@@ -251,17 +255,27 @@ namespace LanguageDeskSetup
                         p?.WaitForExit(12000);
                 }
                 catch { }
-            var root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
             foreach (var p in Process.GetProcessesByName("LanguageDesk"))
                 try
                 {
-                    if (p.MainModule.FileName.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                    if (Ours(p))
                     {
                         p.Kill();
                         p.WaitForExit(5000);
                     }
                 }
                 catch { }
+            return running;
+        }
+
+        // True when Install closed a running LanguageDesk; StartAgain then brings it back
+        public bool WasRunning { get; private set; }
+
+        // /sync: it reopens the desk that was open when it was asked to quit, and starts without its "is running" note
+        public static void StartAgain(string dir)
+        {
+            try { Process.Start(new ProcessStartInfo(Path.Combine(dir, "LanguageDesk.exe"), "/sync") { WorkingDirectory = dir, UseShellExecute = true }); }
+            catch (Exception e) { Program.Log("start again: " + e.Message); }
         }
 
         // ---------- Start menu, startup, Installed apps ----------

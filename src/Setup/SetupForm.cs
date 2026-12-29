@@ -134,6 +134,8 @@ namespace LanguageDeskSetup
             catch (Exception e)
             {
                 Program.Log("install failed: " + e);
+                if (installer.WasRunning)
+                    Installer.StartAgain(dir);
                 status.Text = "Setup didn't finish: " + e.Message;
                 foreach (Control c in new Control[] { install, cancel, speech, startup })
                     c.Enabled = true;
@@ -144,7 +146,12 @@ namespace LanguageDeskSetup
             var done = installed != null ? "updated to " + installer.Manifest.Version : "installed";
             status.Text = $"LanguageDesk is {done}. It's in Start, and in the tray when it runs.";
             bar.Value = 1000;
-            if (MessageBox.Show(this, $"LanguageDesk is {done}.\n\nOpen it now? It waits in the tray; press Win+Alt+P to choose a desk.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            if (installer.WasRunning)
+            {
+                Installer.StartAgain(dir);
+                MessageBox.Show(this, $"LanguageDesk is {done}, and open again.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else if (MessageBox.Show(this, $"LanguageDesk is {done}.\n\nOpen it now? It waits in the tray; press Win+Alt+P to choose a desk.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                 Process.Start(new ProcessStartInfo(Path.Combine(dir, "LanguageDesk.exe")) { WorkingDirectory = dir, UseShellExecute = true });
             Close();
         }
