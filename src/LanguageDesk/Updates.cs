@@ -61,11 +61,12 @@ static class Updates
 // Windows' voices for each pack's language (by the registry token: zhCN, nbNO, jaJP, deDE)
 static class Voices
 {
-    public static bool Missing(IEnumerable<string> codes)
+    public static bool Missing(string code)
     {
+        if (code == "")
+            return false;
         using var tokens = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Speech_OneCore\Voices\Tokens");
-        var have = string.Join(" ", tokens?.GetSubKeyNames() ?? []);
-        return codes.Any(c => c != "" && !have.Contains(c, StringComparison.OrdinalIgnoreCase));
+        return !(tokens?.GetSubKeyNames() ?? []).Any(t => t.Contains(code, StringComparison.OrdinalIgnoreCase));
     }
 }
 

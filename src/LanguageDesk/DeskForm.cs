@@ -28,6 +28,17 @@ sealed class DeskForm : Form
             new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
     }
 
+    // With every desk closed the browser process exits; the next desk starts a new one
+    public static async Task EndBrowser()
+    {
+        if (environment is not { IsCompletedSuccessfully: true })
+            return;
+        var gone = new TaskCompletionSource();
+        environment.Result.BrowserProcessExited += (_, _) => gone.TrySetResult();
+        environment = null;
+        await Task.WhenAny(gone.Task, Task.Delay(5000));
+    }
+
     readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(21, 23, 26) };
     readonly string url;
     public Rectangle Screen { get; }

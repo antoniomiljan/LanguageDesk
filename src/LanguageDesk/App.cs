@@ -79,11 +79,14 @@ sealed class App : ApplicationContext
             Run(StopStudying, 50);       // left studying last time (Windows shut down with a desk open)
         if (args.Length == 0)
             tray.ShowBalloonTip(4000, "LanguageDesk is running", $"Press {hotkey.Name} to choose a desk.", ToolTipIcon.None);
-        if (Voices.Missing(packs.Select(p => p.Voice)) && Settings.Get("voices_offered") == "")
-        {
-            Settings.Set("voices_offered", "yes");
+        // offered once per language, so one added later is offered too; 0.3.7 saved "yes" after its single offer
+        var voices = packs.Select(p => p.Voice).Where(v => v != "").ToList();
+        var offered = Settings.Get("voices_offered") is var o && o == "yes" ? voices.ToHashSet() : o.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        var offer = voices.Any(v => Voices.Missing(v) && !offered.Contains(v));
+        offered.UnionWith(voices);
+        Settings.Set("voices_offered", string.Join(" ", offered));
+        if (offer)
             Run(InstallVoices, 3000);
-        }
         Run(CheckForUpdate, 60_000);
         // it usually runs for weeks: once a day, not only at start
         var daily = new System.Windows.Forms.Timer { Interval = 3_600_000 };
@@ -418,17 +421,22 @@ sealed class App : ApplicationContext
     // ---------- Windows' voices ----------
     async void InstallVoices()
     {
-        var langs = packs.Select(p => p.Lang).ToArray();
-        var names = langs.Length > 1 ? string.Join(", ", langs[..^1]) + " and " + langs[^1] : langs.FirstOrDefault() ?? "";
-        if (!Voices.Missing(packs.Select(p => p.Voice)))
+        static string Names(IEnumerable<Pack> ps)
         {
-            tray.ShowBalloonTip(3000, "Voices", $"The {names} voices are already installed.", ToolTipIcon.None);
+            var langs = ps.Select(p => p.Lang).ToArray();
+            return langs.Length > 1 ? string.Join(", ", langs[..^1]) + " and " + langs[^1] : langs.FirstOrDefault() ?? "";
+        }
+        var missing = packs.Where(p => Voices.Missing(p.Voice)).ToList();
+        if (missing.Count == 0)
+        {
+            tray.ShowBalloonTip(3000, "Voices", $"The {Names(packs.Where(p => p.Voice != ""))} voices are already installed.", ToolTipIcon.None);
             return;
         }
-        if (Say($"LanguageDesk will now install Windows' {names} voices, which the desks speak with.\n\n"
+        var voice = missing.Count > 1 ? "voices" : "voice";
+        if (Say($"LanguageDesk will now install Windows' {Names(missing)} {voice}, which the desks speak with.\n\n"
             + "Click Yes on the Windows prompt that follows. The download takes a few minutes.", "LanguageDesk: voices", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK)
             return;
-        var codes = string.Join(",", packs.Where(p => p.Voice.Length == 4).Select(p => p.Voice[..2] + "-" + p.Voice[2..]));
+        var codes = string.Join(",", missing.Where(p => p.Voice.Length == 4).Select(p => p.Voice[..2] + "-" + p.Voice[2..]));
         var script = Path.Combine(Paths.App, "tools", "install-voices.ps1");
         try
         {
@@ -442,7 +450,13 @@ sealed class App : ApplicationContext
             return;
         }
         tray.ShowBalloonTip(3000, "Voices installed", "The desk reopens so it can use them.", ToolTipIcon.None);
-        if (current != "none")
+        if (current == "none")
+            return;
+        // WebView2's browser process lists the voices once, when it starts: a desk reopened in it still has none
+        CloseDesk();
+        lastOpen = DateTime.Now;        // Keep() waits 10 s before reopening it: not in the old process meanwhile
+        await DeskForm.EndBrowser();
+        if (current != "none" && desk == null)
             OpenDesk();
     }
 

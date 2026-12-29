@@ -7,6 +7,9 @@ What's new in each release of LanguageDesk. A release's notes on GitHub are its 
 - Your progress is now saved by word rather than by the word's place in the list, so later updates to the word lists
   keep it with the right words. Progress from 0.3.7 carries over by itself. Once you've run this version, don't go
   back to 0.3.7: it can't read the new progress.
+- A language added later now gets its Windows voice offered too (before, only the first start offered voices), and
+  the offer names only the voices that are missing.
+- After the voices install, the open desk speaks with them straight away, without restarting LanguageDesk.
 - German: 42 of the rarer C1 words swapped places with a neighbour in the learning order.
 
 For developers: the word data can be rebuilt from its sources (`build/fetch-sources.sh`, then `build/build-data.sh`),
