@@ -1,0 +1,2 @@
+url=https://github.com/antoniomiljan/LanguageDesk/releases/download/data-2026-12-29/LanguageDesk-data-2026-12-29.tar.gz
+sha256=0b314a7a956b88ae961bcfa8faef1803b4cf1bc11dff30781c589792ebaf1eee

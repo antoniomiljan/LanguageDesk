@@ -1,0 +1,52 @@
+name: Release
+
+# A tag v<version> (matching src/Directory.Build.props) builds everything and makes a draft release with
+# Setup.exe, the zips, packs.json and SHA256SUMS.txt; check it and press Publish on GitHub.
+# Run by hand (Actions -> Release -> Run workflow) it only builds, and keeps the files as a downloadable artifact.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # The .NET SDK builds the Windows programs on Linux too (EnableWindowsTargeting), as on the dev PC
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Word data and speech model (build/data.txt)
+        run: bash build/fetch-data.sh
+
+      - name: Tag matches the version
+        if: github.ref_type == 'tag'
+        run: |
+          v=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Directory.Build.props)
+          if [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::tag $GITHUB_REF_NAME but src/Directory.Build.props says $v"; exit 1
+          fi
+
+      - name: Build
+        run: bash build/package-public.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LanguageDesk-${{ github.ref_name }}
+          path: dist/public/
+          retention-days: 14
+
+      - name: Draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/public/* --draft --verify-tag \
+            --title "LanguageDesk ${GITHUB_REF_NAME#v}" \
+            --notes "Run Setup.exe and pick your languages, or unzip LanguageDesk-full.zip and run LanguageDesk.exe. SHA256SUMS.txt lists each file's checksum."
