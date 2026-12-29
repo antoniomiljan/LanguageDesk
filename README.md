@@ -47,8 +47,13 @@ Each language is its own small download: Setup installs only the ones you pick.
 2. LanguageDesk runs in the tray. **Win+Alt+P** (or a click on the tray icon) picks a desk; **Stop studying** gives
    you your normal desktop back.
 
-Windows may say "Windows protected your PC" the first time, because the program isn't signed yet:
-**More info → Run anyway**. Each release lists every file's SHA-256 in `SHA256SUMS.txt`, and Setup checks each
+The program isn't signed yet, so you may see two warnings the first time:
+
+- **Edge** may say "Setup.exe isn't commonly downloaded". In its downloads list, point at Setup.exe and click
+  **…**, then **Keep**; in the box that opens, click the arrow on **Delete**, then **Keep anyway**.
+- **Windows** may then say "Windows protected your PC" when you run it: **More info → Run anyway**.
+
+Each release lists every file's SHA-256 in `SHA256SUMS.txt`, and Setup checks each
 download against its SHA-256 before using it.
 
 It needs Windows 10 (version 1903 or newer) or Windows 11, 64-bit, with Microsoft Edge WebView2, which both
