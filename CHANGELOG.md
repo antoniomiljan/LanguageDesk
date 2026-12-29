@@ -1,0 +1,23 @@
+# Changes
+
+What's new in each release of LanguageDesk. A release's notes on GitHub are its section here.
+
+## Unreleased
+
+- Your progress is now saved by word rather than by the word's place in the list, so later updates to the word lists
+  keep it with the right words. Progress from 0.3.7 carries over by itself. Once you've run this version, don't go
+  back to 0.3.7: it can't read the new progress.
+- German: 42 of the rarer C1 words swapped places with a neighbour in the learning order.
+
+For developers: the word data can be rebuilt from its sources (`build/fetch-sources.sh`, then `build/build-data.sh`),
+and gives the same files as the release.
+
+## 0.3.7 (2026-12-29)
+
+The first public release.
+
+- Study desks for Chinese (HSK 3.0), Norwegian, German (A1–C1) and Japanese (JLPT N5–N1) that sit on your desktop
+  like a live wallpaper. **Win+Alt+P** picks one, or stops studying.
+- `Setup.exe` installs only the languages you pick, and the offline speaking check if you want it. Updates download
+  only the files that changed.
+- The tray menu tells you when a new version is out (**Check for updates** turns that off).

@@ -1,7 +1,8 @@
 name: Release
 
 # A tag v<version> (matching src/Directory.Build.props) builds everything and makes a draft release with
-# Setup.exe, the zips, packs.json and SHA256SUMS.txt; check it and press Publish on GitHub.
+# Setup.exe, the zips, packs.json and SHA256SUMS.txt, and the version's section of CHANGELOG.md as its notes;
+# check it and press Publish on GitHub.
 # Run by hand (Actions -> Release -> Run workflow) it only builds, and keeps the files as a downloadable artifact.
 #
 # Signing (SignPath Foundation): once the repository variable SIGNPATH_ORGANIZATION_ID is set, LanguageDesk.exe,
@@ -46,6 +47,10 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
             echo "::error::tag $GITHUB_REF_NAME but src/Directory.Build.props says $v"; exit 1
+          fi
+          # the release notes are the version's section of CHANGELOG.md: checked now, before the build and signing
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            bash build/release-notes.sh "$v" > release-notes.md || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
           fi
 
       - name: Build the programs
@@ -102,12 +107,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$SIGN" = true ]; then
-            signed="Free code signing provided by SignPath.io, certificate by SignPath Foundation."
+            printf '\nFree code signing provided by SignPath.io, certificate by SignPath Foundation.\n' >> release-notes.md
           else
-            signed='Not signed yet: Windows may say "Windows protected your PC" (More info, then Run anyway).'
+            printf '\nNot signed yet: Windows may say "Windows protected your PC" (More info, then Run anyway).\n' >> release-notes.md
           fi
           gh release create "$GITHUB_REF_NAME" dist/public/* --draft --verify-tag \
-            --title "LanguageDesk ${GITHUB_REF_NAME#v}" \
-            --notes "Run Setup.exe and pick your languages, or unzip LanguageDesk-full.zip and run LanguageDesk.exe. SHA256SUMS.txt lists each file's checksum.
-
-          $signed"
+            --title "LanguageDesk ${GITHUB_REF_NAME#v}" --notes-file release-notes.md

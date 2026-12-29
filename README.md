@@ -98,8 +98,10 @@ bash build/build-data.sh        # makes LanguageDesk/app/*/data.js from them, th
 
 `bash build/fetch-sources.sh --latest` gets today's versions from each project instead, to update the word lists.
 
-A tag `v<version>` (matching `src/Directory.Build.props`) makes GitHub
-Actions build a draft release ([release.yml](.github/workflows/release.yml)).
+To make a release: set the version in `src/Directory.Build.props`, rename `## Unreleased` in
+[CHANGELOG.md](CHANGELOG.md) to that version, and push a tag `v<version>`. GitHub Actions then builds a draft release
+with that section as its notes ([release.yml](.github/workflows/release.yml)); `bash build/release-notes.sh <version>`
+shows the notes beforehand.
 
 ## Licence
 
