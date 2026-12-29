@@ -13,6 +13,7 @@ namespace LanguageDesk;
 sealed class DeskForm : Form
 {
     public const string Host = "languagedesk.example", BackgroundHost = "background.languagedesk.example";
+    static readonly HashSet<string> EditingItems = ["undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll"];
     public static readonly string Origin = $"https://{Host}/";
 
     static Task<CoreWebView2Environment>? environment;
@@ -119,6 +120,26 @@ sealed class DeskForm : Form
                 a.State = CoreWebView2PermissionState.Allow;
                 a.SavesInProfile = true;
             }
+        };
+        // the browser's own menu (Back, Refresh, Save as, Print, Import passwords) has no place on a desk; text boxes
+        // keep only its editing items
+        core.ContextMenuRequested += (_, a) =>
+        {
+            if (dev)
+                return;
+            if (!a.ContextMenuTarget.IsEditable)
+            {
+                a.Handled = true;
+                return;
+            }
+            var items = a.MenuItems;
+            for (var i = items.Count - 1; i >= 0; i--)
+                if (items[i].Kind != CoreWebView2ContextMenuItemKind.Separator && !EditingItems.Contains(items[i].Name))
+                    items.RemoveAt(i);
+            for (var i = items.Count - 1; i >= 0; i--)
+                if (items[i].Kind == CoreWebView2ContextMenuItemKind.Separator && (i == 0 || i == items.Count - 1 || items[i - 1].Kind == CoreWebView2ContextMenuItemKind.Separator))
+                    items.RemoveAt(i);
+            a.Handled = items.Count == 0;
         };
         // links out of the desk ("Beyond the desk") open in the person's own browser
         core.NewWindowRequested += (_, a) => { a.Handled = true; OpenOutside(a.Uri); };
