@@ -16,6 +16,8 @@ What's new in each release of LanguageDesk. A release's notes on GitHub are its 
   with only Cut, Copy, Paste and Select all.
 - Setup's download errors say what went wrong: no release at that address (or a file missing from it), the server
   having a problem, or no connection. Before, every one of them said to check the internet connection.
+- When Setup finishes it says what changed ("Japanese added", "updated to 0.3.8"), or that everything was already
+  up to date. Before, it always said "updated to" the version, even when only a language was added or nothing changed.
 - Uninstalling no longer leaves an empty LanguageDesk folder behind when a browser that a desk link opened is still
   running.
 - German: 42 of the rarer C1 words swapped places with a neighbour in the learning order.

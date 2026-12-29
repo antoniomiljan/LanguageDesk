@@ -143,15 +143,15 @@ namespace LanguageDeskSetup
                     b.box.Enabled = true;
                 return;
             }
-            var done = installed != null ? "updated to " + installer.Manifest.Version : "installed";
-            status.Text = $"LanguageDesk is {done}. It's in Start, and in the tray when it runs.";
+            var done = installer.Summary;
+            status.Text = $"{done}. It's in Start, and in the tray when it runs.";
             bar.Value = 1000;
             if (installer.WasRunning)
             {
                 Installer.StartAgain(dir);
-                MessageBox.Show(this, $"LanguageDesk is {done}, and open again.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, $"{done}.\n\nIt's open again, with the desk you had.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
-            else if (MessageBox.Show(this, $"LanguageDesk is {done}.\n\nOpen it now? It waits in the tray; press Win+Alt+P to choose a desk.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            else if (MessageBox.Show(this, $"{done}.\n\nOpen it now? It waits in the tray; press Win+Alt+P to choose a desk.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                 Process.Start(new ProcessStartInfo(Path.Combine(dir, "LanguageDesk.exe")) { WorkingDirectory = dir, UseShellExecute = true });
             Close();
         }

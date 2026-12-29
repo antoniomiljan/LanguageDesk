@@ -150,6 +150,8 @@ namespace LanguageDeskSetup
             var todo = parts.Where(p => !(state.Find(p.Code) is InstalledPart had && had.Sha256 == p.Sha256 && had.Files.All(f => File.Exists(Path.Combine(dir, f))))).ToList();
             foreach (var p in parts)
                 Program.Log((todo.Contains(p) ? "  download " : "  unchanged ") + p.File);
+            Summary = Describe(state, legacy, parts, todo);
+            Program.Log("  " + Summary);
 
             var tmp = Path.Combine(Path.GetTempPath(), "LanguageDesk-setup-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(tmp);
@@ -204,6 +206,35 @@ namespace LanguageDeskSetup
                 try { Directory.Delete(tmp, true); } catch { }
             }
         }
+
+        // What this install changes, said in one sentence for Setup's window: an update that only adds a language
+        // shouldn't read as a new version, and one that finds everything current should say so
+        public string Summary { get; private set; }
+
+        string Describe(InstallState state, bool legacy, List<Part> parts, List<Part> todo)
+        {
+            if (state.Parts.Count == 0 && !legacy)
+                return "LanguageDesk is installed";
+            if (legacy)
+                return "LanguageDesk is updated to " + Manifest.Version;
+            bool Optional(string code) => code == "speech" || Manifest.Packs.Any(p => p.Code == code);
+            string Name(string code) => code == "speech" ? "the speaking check" : Manifest.Packs.FirstOrDefault(p => p.Code == code)?.Name ?? code;
+            var changes = new List<string>();
+            var added = parts.Where(p => Optional(p.Code) && state.Find(p.Code) == null).Select(p => Name(p.Code)).ToList();
+            var removed = state.Parts.Where(o => Optional(o.Code) && !parts.Any(p => p.Code == o.Code)).Select(o => Name(o.Code)).ToList();
+            if (added.Count > 0)
+                changes.Add(And(added) + " added");
+            if (removed.Count > 0)
+                changes.Add(And(removed) + " removed");
+            var newer = state.Version != Manifest.Version;
+            var refreshed = todo.Any(p => state.Find(p.Code) != null);
+            var head = newer ? "LanguageDesk is updated to " + Manifest.Version : refreshed ? "LanguageDesk is updated" : null;
+            if (head == null && changes.Count == 0)
+                return $"LanguageDesk was already up to date ({Manifest.Version})";
+            return (head ?? "LanguageDesk") + (changes.Count > 0 ? ": " + And(changes) : "");
+        }
+
+        static string And(List<string> items) => items.Count > 1 ? string.Join(", ", items.Take(items.Count - 1)) + " and " + items.Last() : items[0];
 
         static string DisplayName(string code) => code == "core" ? "LanguageDesk" : code == "runtime" ? "the .NET runtime" : code == "speech" ? "the speaking check" : code;
 
