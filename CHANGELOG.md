@@ -4,6 +4,8 @@ Changes in each release. Each section is also the release's notes on GitHub.
 
 ## Unreleased
 
+- New: a French desk, A1 to C1. The 8,000 most used words with le / la / l’, verbs with the passé composé, adjective
+  agreement, the vowels, nasals, silent letters and liaison, and the offline speaking check.
 - New: a Spanish desk, A1 to C1. The 8,000 most used words with el / la, verbs in four tenses, adjective
   agreement, the sounds and the stress rules, and the offline speaking check.
 - The offline speaking check is about twice as fast, using several CPU cores.

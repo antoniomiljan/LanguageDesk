@@ -270,6 +270,7 @@ const LD = (() => {
     nb: { whisper: 'norwegian', hello: 'Hei! Skal vi begynne?', date: 'nb-NO' },
     de: { whisper: 'german', hello: 'Hallo! Wollen wir anfangen?', date: 'de-DE' },
     es: { whisper: 'spanish', hello: '¡Hola! ¿Empezamos?', date: 'es-ES' },
+    fr: { whisper: 'french', hello: 'Bonjour ! On commence ?', date: 'fr-FR' },
   };
   const langOf = (code) => LANGS[code.slice(0, 2).toLowerCase()] || LANGS.nb;
   function langName() { const k = speechCode.slice(0, 2).toLowerCase(); return t('lang.' + (LANGS[k] ? k : 'nb')); }

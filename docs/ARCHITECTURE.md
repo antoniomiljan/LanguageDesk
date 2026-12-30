@@ -21,15 +21,18 @@ provides what every desk uses: FSRS scheduling, the study day, speech synthesis 
 and the exercise widgets. Each language implements its method on top.
 
 Alphabetic languages share most of their method (sounds, words in frequency order, inflection drills, sentence
-building), so German, Norwegian and Spanish are profiles of a common desk, `alpha.js`. A profile describes the language
-(sounds, articles, forms, speech judging) and the common desk provides the rest. Chinese and Japanese need a
-different method (tones, characters, readings) and are written directly on `core.js`; a common base for them is
-deferred until another language with similar needs is added.
+building), so German, Norwegian, Spanish and French are profiles of a common desk, `alpha.js`. A profile describes
+the language (sounds, articles, forms, speech judging) and the common desk provides the rest. Spanish and French
+judge speech with `LD.alpha.speech`, given their spelling and sound rules, articles and small words; German and
+Norwegian have their own, and German's adds forced scoring. Chinese and Japanese need a different method (tones,
+characters, readings) and are written directly on `core.js`; a common base for them is deferred until another
+language with similar needs is added.
 
 Word lists are generated data. `data/` builds them reproducibly from open sources pinned by checksum (Wiktionary,
 Tatoeba, CC-CEDICT, frequency lists). As on the desk side, alphabetic languages share one pipeline
-(`data/alpha.py`), with each language a profile in `data/build-<code>.py`. Word lists are not in git because they
-are large and reproducible; the same applies to the offline speech model. Both are distributed as a release asset
+(`data/alpha.py`), with each language a profile in `data/build-<code>.py`; Spanish and French build on `Romance`,
+which handles lower-case nouns that carry a gender in their headword. Word lists are not in git because they are
+large and reproducible; the same applies to the offline speech model. Both are distributed as a release asset
 pinned in `data/data.txt`.
 
 A desk page has no channel to the program. It receives only its URL, with two query parameters: `whisper=1` when

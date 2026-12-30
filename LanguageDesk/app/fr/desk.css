@@ -1,0 +1,9 @@
+/* French desk. Gender colours: le (masculine) blue, la (feminine) rose, le/la (either) green. */
+/* palette: slate-blue glass, soft red accent, cream */
+body.fr {
+  --tint: 24, 28, 44; --glass2: rgba(220, 210, 190, .07); --line: rgba(220, 210, 190, .16);
+  --ink: #f4f2ee; --dim: #b8b6c2;
+  --accent: #ef8f86; --accent2: #e6d8b8;
+  --gm: #8fbcff; --gf: #f2a0b8; --gn: #8fd6a4;
+  --serif: "Georgia", "Cambria", serif;
+}

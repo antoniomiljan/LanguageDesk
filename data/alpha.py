@@ -132,6 +132,52 @@ def first(forms, need, avoid=('rare', 'archaic', 'obsolete', 'dated', 'alternati
     return None
 
 
+class Romance(Language):
+    """Shared by languages with lower-case nouns that carry a gender in their headword (Spanish, French). With no
+    capitals to separate them, a noun or adjective keeps most of a form it is spelled as against the verb that has it
+    as one inflection (casa: house / he marries), and Wiktionary's order decides between a noun and an adjective
+    spelled alike, which share every form (rojo: adjective, perro: noun)."""
+    LEAD = {}       # word -> part of speech that leads its card regardless of counts
+    GENDER = {}     # word -> gender, where the headword's is wrong or uncommon
+    order = None
+
+    def head_start(self, key):
+        # an interjection spelled like a verb form (mira, sabes) is mostly the verb
+        return 0.1 if key[1] in ('verb', 'intj') else 2.0 if key[1] in self.FUNCTION | {'num'} else 1.0
+
+    def lead(self, keys, count, lemmas):
+        keys = super().lead(keys, count, lemmas)
+        want = self.LEAD.get(keys[0][0], 'num')
+        keys = sorted(keys, key=lambda k: k[1] != want)
+        pair = [k for k in keys[:2] if k[1] in ('noun', 'adj')]
+        if len(pair) == 2 and keys[0][0] not in self.LEAD:
+            if self.order is None:
+                self.order = {k: i for i, k in enumerate(lemmas)}
+            pair.sort(key=self.order.get)
+            keys = pair + keys[2:]
+        return keys
+
+    def gender(self, e, d):
+        """the noun's gender from its headword (m, f, mf), else from its senses' tags; plural-only nouns are marked"""
+        g = (d.get('head_templates') or [{}])[0].get('args', {}).get('1', '')
+        if g in ('m', 'f'):
+            e['g'] = g
+        elif g in ('mf', 'mfbysense', 'mfequiv'):
+            e['g'] = 'mf'
+        elif g in ('m-p', 'f-p'):
+            e['g'], e['plonly'] = g[0], 1
+        else:
+            tags = [t for s in d.get('senses', []) if self.sense_ok(s) for t in s.get('tags', [])]
+            e['g'] = next(({'masculine': 'm', 'feminine': 'f'}[t] for t in tags if t in ('masculine', 'feminine')), '')
+
+    def card_ok(self, e):
+        return e['pos'] != 'noun' or e['g']
+
+    def fields(self, e, out):
+        if e['g']:
+            out['g'] = self.GENDER.get(e['w'], e['g'])
+
+
 def read_lemmas(P):
     lemmas = {}                 # (word, pos) -> entry
     form_of = defaultdict(set)  # form as written -> {(word, pos)}

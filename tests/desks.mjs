@@ -2,12 +2,12 @@
 // steps each, every left-panel tab and the settings dialog. Fails on an error on the page, a "Something went wrong"
 // card, or text that shows a raw key (desk.newWord), an unfilled {placeholder}, undefined or NaN.
 // The German Forms tab is also picked 40 times on the fresh desk (it once had no word to ask about).
-//   node tests/desks.mjs [de no es zh ja]      SEED=<n> other random picks (default 1)     SHOTS=<folder> screenshots
+//   node tests/desks.mjs [de no es fr zh ja]      SEED=<n> other random picks (default 1)     SHOTS=<folder> screenshots
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { browser, check, failed, sleep } from './browser.mjs';
 
-const langs = process.argv.slice(2).length ? process.argv.slice(2) : ['de', 'no', 'es', 'zh', 'ja'];
+const langs = process.argv.slice(2).length ? process.argv.slice(2) : ['de', 'no', 'es', 'fr', 'zh', 'ja'];
 const B = await browser({ seed: +(process.env.SEED || 1) });
 const { ev, send, errors } = B;
 const shot = async (name) => {
@@ -56,7 +56,7 @@ for (const lang of langs) {
   await ev(`document.querySelector('dialog.settings button.primary').click()`); await sleep(200);
   check(`${lang}: clicked through ${modes.length} tabs and ${sub} left tabs with no errors`, errors.length === before, errors.slice(before));
   check(`${lang}: no raw keys, placeholders, undefined or "Something went wrong" on screen`, bad.size === badBefore, [...bad].slice(badBefore));
-  if (['de', 'no', 'es'].includes(lang)) {
+  if (['de', 'no', 'es', 'fr'].includes(lang)) {
     await ev(`localStorage.removeItem('ld-${lang}'); true`);
     await B.desk(lang);
     let wrong = 0;

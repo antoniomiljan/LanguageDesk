@@ -59,7 +59,7 @@
     },
 
     setup(X) {
-      const { W, CODE, card, done, introduced, checkAgainst, norm, lev, esc } = X;
+      const { W, CODE, card, done, introduced, checkAgainst, norm, esc } = X;
       // feminine nouns that start with a stressed a take el in the singular: el agua, las aguas
       const elFem = (w) => w.g === 'f' && /^\/ˈa/.test(w.ipa || '');
       const art = (w) => (w.g === 'm' || elFem(w) ? 'el' : w.g === 'f' ? 'la' : w.g === 'mf' ? 'el/la' : '');
@@ -89,56 +89,9 @@
         return k;
       }
       const ARTS = new Set(['el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas']);
-      const toks = (s) => said(s).split(' ').filter((t) => t && !ARTS.has(t));
-      const bare = (t) => toks(t).join('');
-      // what Whisper wrote is itself another word on the list (detectar for detector, marca for marco): then it heard
-      // that word, and "close" may not turn it into the one on the card
-      let KNOWN = null;
-      function otherWord(heard, targets) {
-        KNOWN ??= new Set([...W.map((o) => said(o.w)), ...Object.keys(X.FORMS || {}).map(said)]);
-        const t = toks(heard), whole = t.join('');
-        return !targets.some((x) => bare(x) === whole) && (KNOWN.has(whole) || (t.length === 1 && KNOWN.has(t[0])));
-      }
-      // the word as said: article left out, split in two or run together with the next word
-      function runs(heard) {
-        const t = toks(heard), out = [];
-        for (let i = 0; i < t.length; i++) for (let j = i + 1; j <= Math.min(t.length, i + 3); j++) out.push(t.slice(i, j).join(''));
-        return out;
-      }
-      const heardWord = (heard, targets) => runs(heard).some((r) => targets.some((t) => r === bare(t)));
-      function closeWord(heard, targets) {
-        const got = runs(heard).map(sonido);
-        return targets.some((t) => { const k = sonido(bare(t)); return k.length >= 3 && got.some((g) => g === k || (k.length >= CLOSE.long && lev(g, k) <= 1)); });
-      }
-      const CLOSE = { long: 6, sentence: 6 };
       const SMALL = new Set([...ARTS, 'de', 'del', 'a', 'al', 'en', 'y', 'e', 'o', 'u', 'que', 'se', 'me', 'te', 'le', 'lo', 'les', 'nos', 'mi', 'tu', 'su',
         'mis', 'tus', 'sus', 'es', 'por', 'con', 'yo', 'tom']);
-      // a sentence: each word heard as itself or close by sound; small words may slip, the others have to be there
-      function shadowScore(heard, text) {
-        const one = said(heard).split(' ').filter(Boolean), got = [...one, ...one.slice(1).map((t, i) => one[i] + t)], gotK = got.map(sonido);
-        const parts = said(text).split(' ').filter(Boolean).map((t) => {
-          const k = sonido(t);
-          const hit = got.includes(t) || gotK.includes(k) || (k.length >= CLOSE.sentence && gotK.some((g) => lev(g, k) <= 1));
-          return { tok: t, hit, small: SMALL.has(t) };
-        });
-        const score = parts.filter((p) => p.hit).length / (parts.length || 1);
-        return { parts, score, ok: score >= SENT.share && parts.every((p) => p.hit || p.small) };
-      }
-      const SENT = { share: 0.75 };
-
-      function listen(targets, { sentence, ms }) {
-        return LD.hear(CODE, ms, targets[0]).then((got) => ({ alts: [...got].map(String) }));
-      }
-      function judge({ alts }, targets, { sentence }) {
-        if (sentence) {
-          const best = alts.map((a) => shadowScore(a, targets[0])).sort((x, y) => (y.ok - x.ok) || y.score - x.score)[0];
-          const ok = !!best && best.ok, score = best ? best.score : 0;
-          return { ok, score, html: `${LD.t('desk.heard', { text: esc(alts[0] || '') })}<br>${(best ? best.parts : []).map((p) => `<span class="${p.hit ? 'good' : p.small ? 'dim' : 'bad'}">${esc(p.tok)}</span>`).join(' ')} — ${Math.round(score * 100)}%` };
-        }
-        let ok = alts.some((a) => heardWord(a, targets)), close = false;
-        if (!ok && alts.length && !otherWord(alts[0], targets) && alts.some((a) => closeWord(a, targets))) ok = close = true;
-        return { ok, close, html: LD.t('desk.heard', { text: esc(alts[0] || '') }) + (close ? LD.t('desk.close') : '') };
-      }
+      const { listen, judge } = LD.alpha.speech({ W, FORMS: X.FORMS, CODE, said, sound: sonido, arts: ARTS, small: SMALL });
 
       // ---------- forms ----------
       function formsTable(w) {

@@ -5,7 +5,7 @@
 # Speakers are split in two: "tune" (margins are chosen on these) and "hold" (they only confirm).
 # Wrong cases are made by the rig (run-de.mjs, run-alpha.mjs): another word, a word one letter away, another
 # sentence, one word swapped. Tatoeba's sentences_with_audio.csv goes in real/ first.
-#   python3 fetch-real-alpha.py de|es
+#   python3 fetch-real-alpha.py de|es|fr
 import bz2, hashlib, json, os, random, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from collections import defaultdict
 
@@ -19,7 +19,7 @@ random.seed(13)
 os.makedirs(AUDIO, exist_ok=True)
 PER_SPEAKER, SPEAKERS, SEN_SPEAKERS, PER_SEN_SPEAKER = 14, 18, 12, 6
 # Lingua Libre files are named LL-<Wikidata id of the language> (<ISO 639-3>)-<speaker>-<word>.wav
-LANGS = {'de': ('Q188', 'deu'), 'es': ('Q1321', 'spa')}
+LANGS = {'de': ('Q188', 'deu'), 'es': ('Q1321', 'spa'), 'fr': ('Q150', 'fra')}
 LANG = sys.argv[1] if len(sys.argv) > 1 else 'de'
 QID, ISO = LANGS[LANG]
 

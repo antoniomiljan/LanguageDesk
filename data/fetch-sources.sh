@@ -88,6 +88,12 @@ get es_50k.txt $freq/es/es_50k.txt
 get spa_sentences.tsv.bz2 $tatoeba/spa/spa_sentences.tsv.bz2
 get spa-eng_links.tsv.bz2 $tatoeba/spa/spa-eng_links.tsv.bz2
 
+echo "French"
+kaikki French fr "590 MB download"
+get fr_50k.txt $freq/fr/fr_50k.txt
+get fra_sentences.tsv.bz2 $tatoeba/fra/fra_sentences.tsv.bz2
+get fra-eng_links.tsv.bz2 $tatoeba/fra/fra-eng_links.tsv.bz2
+
 echo "Japanese"
 for n in 5 4 3 2 1; do get ja-vocab-n$n.csv $gh/jamsinclair/open-anki-jlpt-decks/main/src/n$n.csv; done
 get ja-kanji.json $gh/davidluzgouveia/kanji-data/master/kanji.json

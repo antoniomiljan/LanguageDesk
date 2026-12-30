@@ -23,7 +23,57 @@
     return dp[b.length];
   }
   const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  LD.alpha = { norm, lev, esc };
+  // Speech judging for a profile, from what Whisper wrote. The profile gives said (its spelling made plain: case,
+  // accents, numbers written out), sound (a key that letters sounding alike share), arts (articles a word may
+  // carry) and small (words a sentence may lose). Words: heard as written, or close by sound unless what was
+  // written is another word on the list. Sentences: every word that isn't small heard, and most of all of them.
+  function speech({ W, FORMS, CODE, said, sound, arts, small, close = { long: 6, sentence: 6 }, share = 0.75 }) {
+    const toks = (s) => said(s).split(' ').filter((t) => t && !arts.has(t));
+    const bare = (t) => toks(t).join('');
+    let known = null;
+    function otherWord(heard, targets) {
+      known ??= new Set([...W.map((o) => said(o.w)), ...Object.keys(FORMS || {}).map(said)]);
+      const t = toks(heard), whole = t.join('');
+      return !targets.some((x) => bare(x) === whole) && (known.has(whole) || (t.length === 1 && known.has(t[0])));
+    }
+    // the word split in two or run together with the next one
+    function runs(heard) {
+      const t = toks(heard), out = [];
+      for (let i = 0; i < t.length; i++) for (let j = i + 1; j <= Math.min(t.length, i + 3); j++) out.push(t.slice(i, j).join(''));
+      return out;
+    }
+    const heardWord = (heard, targets) => runs(heard).some((r) => targets.some((t) => r === bare(t)));
+    function closeWord(heard, targets) {
+      const got = runs(heard).map(sound);
+      return targets.some((t) => { const k = sound(bare(t)); return k.length >= 3 && got.some((g) => g === k || (k.length >= close.long && lev(g, k) <= 1)); });
+    }
+    function shadowScore(heard, text) {
+      const one = said(heard).split(' ').filter(Boolean), got = [...one, ...one.slice(1).map((t, i) => one[i] + t)], gotK = got.map(sound);
+      const parts = said(text).split(' ').filter(Boolean).map((t) => {
+        const k = sound(t);
+        const hit = got.includes(t) || gotK.includes(k) || (k.length >= close.sentence && gotK.some((g) => lev(g, k) <= 1));
+        return { tok: t, hit, small: small.has(t) };
+      });
+      const score = parts.filter((p) => p.hit).length / (parts.length || 1);
+      return { parts, score, ok: score >= share && parts.every((p) => p.hit || p.small) };
+    }
+    // the card's text is Whisper's hint, for words and sentences alike
+    function listen(targets, { ms }) {
+      return LD.hear(CODE, ms, targets[0]).then((got) => ({ alts: [...got].map(String) }));
+    }
+    function judge({ alts }, targets, { sentence }) {
+      if (sentence) {
+        const best = alts.map((a) => shadowScore(a, targets[0])).sort((x, y) => (y.ok - x.ok) || y.score - x.score)[0];
+        const ok = !!best && best.ok, score = best ? best.score : 0;
+        return { ok, score, html: `${LD.t('desk.heard', { text: esc(alts[0] || '') })}<br>${(best ? best.parts : []).map((p) => `<span class="${p.hit ? 'good' : p.small ? 'dim' : 'bad'}">${esc(p.tok)}</span>`).join(' ')} — ${Math.round(score * 100)}%` };
+      }
+      let ok = alts.some((a) => heardWord(a, targets)), near = false;
+      if (!ok && alts.length && !otherWord(alts[0], targets) && alts.some((a) => closeWord(a, targets))) ok = near = true;
+      return { ok, close: near, html: LD.t('desk.heard', { text: esc(alts[0] || '') }) + (near ? LD.t('desk.close') : '') };
+    }
+    return { listen, judge };
+  }
+  LD.alpha = { norm, lev, esc, speech };
 
   LD.alphaDesk = async (P) => {
     const { h, $, shuffle, pick, sleep } = LD;

@@ -11,6 +11,7 @@ const EXPECT = {
   de: { 300: 'A1', 1500: 'B1', 4000: 'B2' },
   no: { 300: 'A1', 1500: 'B1', 4000: 'B2' },
   es: { 300: 'A1', 1500: 'B1', 4000: 'B2' },
+  fr: { 300: 'A1', 1500: 'B1', 4000: 'B2' },
   zh: { 300: 'HSK 1', 1500: 'HSK 3', 4000: 'HSK 6' },
   ja: { 300: 'N5', 1500: 'N3', 4000: 'N2' },
 };
@@ -18,7 +19,10 @@ const B = await browser({ width: 1920, height: 1080, seed: 7 });
 const { ev, errors } = B;
 
 async function place(lang, know) {
-  await ev('localStorage.clear(); true').catch(() => {});
+  // leave the last desk before clearing: it saves its progress as it unloads
+  await B.send('Page.navigate', { url: 'about:blank' });
+  await sleep(300);
+  await B.send('Storage.clearDataForOrigin', { origin: 'file://', storageTypes: 'local_storage' });
   await B.send('Page.navigate', { url: `file://${app}/${lang}.html` });
   for (let i = 0; i < 300; i++) { await sleep(100); if (await ev('!!document.querySelector(".levelpick")').catch(() => false)) break; }
   if (!(await ev('!!document.querySelector(".levelpick")'))) return { title: 'no level picker', asked: 0 };

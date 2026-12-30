@@ -13,7 +13,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from alpha import Language, build, first  # noqa: E402
+from alpha import Romance, build, first  # noqa: E402
 
 PERSONS = [{'first-person', 'singular'}, {'second-person', 'singular'}, {'third-person', 'singular'},
            {'first-person', 'plural'}, {'second-person', 'plural'}, {'third-person', 'plural'}]
@@ -23,7 +23,7 @@ AVOID = ('rare', 'archaic', 'obsolete', 'dated', 'vos-form', 'formal')
 WIDE = {'Spain', 'Latin-America', 'Mexico'}
 
 
-class Spanish(Language):
+class Spanish(Romance):
     code, kaikki, tatoeba = 'es', 'Spanish', 'spa'
     # close to the German bands; no official Spanish list gives word counts per level
     LEVELS = [(600, 'A1'), (1300, 'A2'), (2500, 'B1'), (5000, 'B2'), (8000, 'C1')]
@@ -62,7 +62,6 @@ class Spanish(Language):
     POS_OVERRIDE = {'vale': ('intj', ['OK (Spain)']), 'adiós': ('intj', ['goodbye']), 'ahora': ('adv', ['now']), 'ya': ('adv', ['already; now', 'any more (ya no)']),
                     'luego': ('adv', ['later; then', 'so, therefore']), 'como': ('adv', ['as, like; how']), 'más': ('adv', ['more; most']), 'cuando': ('conj', ['when']),
                     'pero': ('conj', ['but']), 'porque': ('conj', ['because']), 'donde': ('adv', ['where'])}
-    order = None
     TOKEN = re.compile(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+")
 
     BAD_LEMMA = {('mi', 'noun'), ('yo', 'noun'), ('tu', 'noun'), ('si', 'noun'), ('huevar', 'verb'), ('noche', 'adv'),
@@ -91,43 +90,13 @@ class Spanish(Language):
         parts = [x.strip() for x in g.split(';')]
         return '; '.join(parts[:2]) if len(g) > 30 and len(parts) > 2 else g
 
-    def head_start(self, key):
-        # no capitals to separate them, so a noun or adjective keeps most of the form it is spelled as against the
-        # verb that has it as one inflection (casa: house / he marries; trabajo: work / I work)
-        # an interjection spelled like a verb form (mira, sabes) is mostly the verb
-        return 0.1 if key[1] in ('verb', 'intj') else 2.0 if key[1] in self.FUNCTION | {'num'} else 1.0
-
-    def lead(self, keys, count, lemmas):
-        # a noun and an adjective spelled alike share every form, so their counts can't separate them; Wiktionary
-        # lists the main use first (rojo: adjective, perro: noun)
-        keys = super().lead(keys, count, lemmas)
-        want = self.LEAD.get(keys[0][0], 'num')
-        keys = sorted(keys, key=lambda k: k[1] != want)
-        pair = [k for k in keys[:2] if k[1] in ('noun', 'adj')]
-        if len(pair) == 2 and keys[0][0] not in self.LEAD:
-            if self.order is None:
-                self.order = {k: i for i, k in enumerate(lemmas)}
-            pair.sort(key=self.order.get)
-            keys = pair + keys[2:]
-        return keys
-
     def gloss_ok(self, g):
         return super().gloss_ok(g) and not re.search(r'^(first|second|third)-person|^(plural|singular) of', g)
 
     def inflect(self, e, d, forms, head):
         f, pos = e['forms'], e['pos']
         if pos == 'noun' and not e['g']:
-            args = (d.get('head_templates') or [{}])[0].get('args', {})
-            g = args.get('1', '')
-            if g in ('m', 'f'):
-                e['g'] = g
-            elif g in ('mf', 'mfbysense', 'mfequiv'):
-                e['g'] = 'mf'
-            elif g in ('m-p', 'f-p'):
-                e['g'], e['plonly'] = g[0], 1
-            else:
-                tags = [t for s in d.get('senses', []) if self.sense_ok(s) for t in s.get('tags', [])]
-                e['g'] = next(({'masculine': 'm', 'feminine': 'f'}[t] for t in tags if t in ('masculine', 'feminine')), '')
+            self.gender(e, d)
             pl = first(forms, {'plural'}, AVOID + ('alternative',))
             if pl and not e.get('plonly'):
                 f['pl'] = [pl]
@@ -155,13 +124,6 @@ class Spanish(Language):
                 f['mp'] = [pl]
             if fp and fp != pl:
                 f['fp'] = [fp]
-
-    def card_ok(self, e):
-        return e['pos'] != 'noun' or e['g']
-
-    def fields(self, e, out):
-        if e['g']:
-            out['g'] = self.GENDER.get(e['w'], e['g'])
 
     def cognate_key(self, w):
         a = w.lower().translate(str.maketrans('áéíóúüñ', 'aeiouun')).replace('k', 'c')
