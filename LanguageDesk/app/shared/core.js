@@ -313,7 +313,7 @@ const LD = (() => {
   function whisperLoad() {
     if (!whisperMod) {
       toast(t('ui.whisperLoading'), 20000);
-      whisperMod = import('./whisper.js').then(async (m) => { await m.load(); toast(t('ui.whisperReady'), 2500); return m; });
+      whisperMod = import('../whisper.js').then(async (m) => { await m.load(); toast(t('ui.whisperReady'), 2500); return m; });
       whisperMod.catch((e) => { whisperMod = null; toast(t('ui.whisperFailed', { error: e.message }), 12000); });
     }
     return whisperMod;

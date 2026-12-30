@@ -13,7 +13,7 @@ const variant = process.argv[2] || 'clean';
 const cases = JSON.parse(readFileSync(join(here, 'real/cases.json'), 'utf8')).tones;
 const desk = readFileSync(join(kit, 'LanguageDesk/app/zh/desk.js'), 'utf8');
 const { judgeTones, voiceSpan } = new Function(`${desk.split('// TONE-ANALYSIS-START')[1].split('// TONE-ANALYSIS-END')[0]}; return { judgeTones, voiceSpan };`)();
-const core = readFileSync(join(kit, 'LanguageDesk/app/core.js'), 'utf8');
+const core = readFileSync(join(kit, 'LanguageDesk/app/shared/core.js'), 'utf8');
 // the tracker straight from core.js: everything between these two markers
 const tracker = new Function(`${core.split('// PITCH-TRACKER-START')[1].split('// PITCH-TRACKER-END')[0]}; return { rmsOf, yin, Tracker };`)();
 

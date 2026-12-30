@@ -27,7 +27,7 @@ zipdir() {   # zipdir <staging folder holding LanguageDesk/> <zip name>
 }
 
 mkdir -p "$stage/core/$L"
-(cd $L && cp -r --parents tools app/core.js app/core.css app/levels.js app/alpha.js app/alpha.css app/text "$stage/core/$L/")
+(cd $L && cp -r --parents tools app/shared app/vendor/hanzi-writer.min.js "$stage/core/$L/")
 cp -r build/out/app/. "$stage/core/$L/"
 cp build/public/README.txt LICENSE.txt build/public/NOTICE.txt "$stage/core/$L/"
 zipdir "$stage/core" LanguageDesk-core.zip
@@ -43,7 +43,6 @@ for pack in $L/app/*/pack.ini; do
   rm -rf "$stage/p" && mkdir -p "$stage/p/$L/app"
   cp -r "$dir" "$stage/p/$L/app/" && cp "$L/app/$page" "$stage/p/$L/app/"
   rm -f "$stage/p/$L/app/$code/preset.js"
-  case $code in zh|ja) cp $L/app/hanzi-writer.min.js "$stage/p/$L/app/" ;; esac
   zipdir "$stage/p" "LanguageDesk-$code.zip"
   packs+=("$code")
 done

@@ -7,8 +7,8 @@ import { app, check, failed } from './browser.mjs';
 
 const T = {};
 globalThis.LD = { text: (t) => Object.assign(T, t) };
-new Function(readFileSync(`${app}/text/en.js`, 'utf8'))();
-const files = ['core.js', 'levels.js', 'alpha.js', 'de/desk.js', 'no/desk.js', 'zh/desk.js', 'ja/desk.js'];
+new Function(readFileSync(`${app}/shared/text/en.js`, 'utf8'))();
+const files = ['shared/core.js', 'shared/levels.js', 'shared/alpha.js', 'de/desk.js', 'no/desk.js', 'zh/desk.js', 'ja/desk.js'];
 const missing = [];
 let used = 0;
 for (const f of files) {
@@ -16,7 +16,7 @@ for (const f of files) {
   const keys = new Set();
   for (const m of src.matchAll(/\b(?:LD\.)?t\(\s*'([^']+)'(?!\s*\+)/g)) keys.add(m[1]);
   for (const m of src.matchAll(/\b(?:LD\.)?t\([^'`()]*\?\s*'([^']+)'\s*:\s*'([^']+)'/g)) { keys.add(m[1]); keys.add(m[2]); }
-  if (f === 'alpha.js') for (const m of src.matchAll(/\bK\(\s*'([^']+)'/g)) for (const p of ['de', 'no']) {
+  if (f === 'shared/alpha.js') for (const m of src.matchAll(/\bK\(\s*'([^']+)'/g)) for (const p of ['de', 'no']) {
     if (m[1].startsWith('welcome') && !readFileSync(`${app}/${p}/desk.js`, 'utf8').includes('welcome: true')) continue;
     keys.add(`${p}.${m[1]}`);
   }

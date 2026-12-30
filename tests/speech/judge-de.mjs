@@ -7,7 +7,7 @@ import { join } from 'node:path';
 export function judge(app) {
   let D; globalThis.LD = { data: (d) => (D = d) };
   new Function(readFileSync(join(app, 'de/data.js'), 'utf8'))();
-  const deskSrc = readFileSync(join(app, 'de/desk.js'), 'utf8'), alphaSrc = readFileSync(join(app, 'alpha.js'), 'utf8');
+  const deskSrc = readFileSync(join(app, 'de/desk.js'), 'utf8'), alphaSrc = readFileSync(join(app, 'shared/alpha.js'), 'utf8');
   const grab = (src, re) => src.match(re)[0];
   const helpers = [grab(deskSrc, /  const ART = .*\n/), grab(alphaSrc, /  const norm = .*\n/), grab(deskSrc, /  const fold = .*\n/), grab(alphaSrc, /  function lev\(a, b\) \{[\s\S]*?\n  \}\n/)].join('');
   const block = deskSrc.split('// SOUND-MATCH-START')[1].split('// SOUND-MATCH-END')[0];

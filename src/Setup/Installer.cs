@@ -184,21 +184,22 @@ namespace LanguageDeskSetup
                 foreach (var p in todo)
                 {
                     var files = Unpack(Path.Combine(tmp, p.File), dir);
-                    // files this part had before but no longer has
+                    // files this part had before but no longer has, unless another part has them
                     if (state.Find(p.Code) is InstalledPart old)
                     {
-                        foreach (var f in old.Files.Except(files, StringComparer.OrdinalIgnoreCase))
+                        foreach (var f in old.Files.Except(files, StringComparer.OrdinalIgnoreCase).Where(f => !KeptBy(state, old, f)))
                             Delete(dir, f);
                         state.Parts.Remove(old);
                     }
                     state.Parts.Add(new InstalledPart { Code = p.Code, Sha256 = p.Sha256, Files = files });
                 }
-                // parts that were unticked
+                // parts that were unticked; a file another part also has stays (until 0.3.9 the Chinese and Japanese
+                // packs both had hanzi-writer.min.js)
                 foreach (var old in dropped)
                 {
-                    foreach (var f in old.Files)
-                        Delete(dir, f);
                     state.Parts.Remove(old);
+                    foreach (var f in old.Files.Where(f => !KeptBy(state, old, f)))
+                        Delete(dir, f);
                 }
                 if (legacy)
                     RemoveLegacy(dir, packs, speech);
@@ -269,6 +270,9 @@ namespace LanguageDeskSetup
                 }
             return files;
         }
+
+        static bool KeptBy(InstallState state, InstalledPart except, string file) =>
+            state.Parts.Any(o => o != except && o.Files.Contains(file, StringComparer.OrdinalIgnoreCase));
 
         static void Delete(string dir, string rel)
         {

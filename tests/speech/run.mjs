@@ -31,7 +31,7 @@ const stage = join(scratch, 'mictest-stage');
 rmSync(stage, { recursive: true, force: true });
 cpSync(join(kit, 'LanguageDesk'), stage, { recursive: true });
 if (BEFORE) {
-  cpSync(join(here, 'core.js.before'), join(stage, 'app/core.js'));
+  cpSync(join(here, 'core.js.before'), join(stage, 'app/shared/core.js'));
   cpSync(join(here, 'zh-desk.js.before'), join(stage, 'app/zh/desk.js'));
   cpSync(join(here, 'whisper.js.before'), join(stage, 'app/whisper.js'));
 }
@@ -39,7 +39,7 @@ if (process.env.WHISPER) cpSync(process.env.WHISPER, join(stage, 'app/whisper.js
 // whisper.js too: a change there can change what's heard
 // comments don't change what Whisper hears, so a wording change keeps the cache
 const code = (s) => s.replace(/^[ \t]*\/\/.*\n/gm, '');
-const coreVersion = md5(code(readFileSync(join(stage, 'app/core.js'), 'utf8')) + code(readFileSync(join(stage, 'app/whisper.js'), 'utf8')));
+const coreVersion = md5(code(readFileSync(join(stage, 'app/shared/core.js'), 'utf8')) + code(readFileSync(join(stage, 'app/whisper.js'), 'utf8')));
 
 // ---------- tone judging, from the Chinese desk itself ----------
 const zhDesk = readFileSync(join(stage, 'app/zh/desk.js'), 'utf8');

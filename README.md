@@ -92,7 +92,7 @@ OS, so a Linux or macOS machine works as well as Windows (with bash, zip and Pyt
 | Folder | What's in it |
 |---|---|
 | `src/` | the two programs: `LanguageDesk` (the tray app that shows the desks) and `Setup` |
-| `LanguageDesk/` | the installed folder as it ships: `app/` holds the desks, one folder per language |
+| `LanguageDesk/` | the installed folder as it ships: in `app/`, a page and a folder per language, the code they share (`shared/`), outside libraries (`vendor/`) and the offline speaking check (`whisper.js`, with its model in `models/`) |
 | `data/` | the word data: the scripts that build each language's `data.js` from its sources, and fetch them |
 | `build/` | building, packaging and releasing |
 | `tests/` | the tests (`run.sh` runs them all), and the speaking check's test rig on real recordings (`speech/`) |

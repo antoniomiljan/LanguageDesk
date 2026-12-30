@@ -25,7 +25,7 @@ rmSync(stage, { recursive: true, force: true });
 cpSync(join(kit, 'LanguageDesk'), stage, { recursive: true });
 // comments don't change what Whisper hears, so a wording change keeps the cache
 const code = (s) => s.replace(/^[ \t]*\/\/.*\n/gm, '');
-const whisperVersion = md5(code(readFileSync(join(stage, 'app/whisper.js'), 'utf8')) + code(readFileSync(join(stage, 'app/core.js'), 'utf8')).match(/function hear[\s\S]{0,4000}/)[0]);
+const whisperVersion = md5(code(readFileSync(join(stage, 'app/whisper.js'), 'utf8')) + code(readFileSync(join(stage, 'app/shared/core.js'), 'utf8')).match(/function hear[\s\S]{0,4000}/)[0]);
 
 // ---------- judging: the desk's block, with its data ----------
 const { D, J, byWord, verdict } = judge(join(stage, 'app'));
