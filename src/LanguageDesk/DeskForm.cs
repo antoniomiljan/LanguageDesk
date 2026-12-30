@@ -8,7 +8,7 @@ namespace LanguageDesk;
 // placed inside the desktop layer so every window stays above it.
 //
 // The page is served from the install folder at https://languagedesk.example/ (a name that can never be a real
-// site; WebView2 answers it from the folder without any network), so the page can read its own files, and the
+// site; LanguageDesk answers it from the folder without any network), so the page can read its own files, and the
 // person's background pictures at https://background.languagedesk.example/.
 sealed class DeskForm : Form
 {
@@ -101,7 +101,10 @@ sealed class DeskForm : Form
             return;
         }
         var core = web.CoreWebView2;
-        core.SetVirtualHostNameToFolderMapping(Host, Paths.App, CoreWebView2HostResourceAccessKind.Deny);
+        // Answered here rather than by SetVirtualHostNameToFolderMapping, which can't add headers: the page has to be
+        // cross-origin isolated (COOP + COEP) for the speaking check to run Whisper on several threads
+        core.AddWebResourceRequestedFilter(Origin + "*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.Document);
+        core.WebResourceRequested += (_, a) => a.Response = Serve(core.Environment, a.Request.Uri);
         Directory.CreateDirectory(Paths.Backgrounds);
         core.SetVirtualHostNameToFolderMapping(BackgroundHost, Paths.Backgrounds, CoreWebView2HostResourceAccessKind.Allow);
         var s = core.Settings;
@@ -166,6 +169,36 @@ sealed class DeskForm : Form
             BeginInvoke(async () => { await Task.Delay(500); if (Alive) GiveFocusBack(); });     // and if it grabs it once more
         };
         core.Navigate(url);
+    }
+
+    static readonly Dictionary<string, string> Types = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".html"] = "text/html; charset=utf-8", [".js"] = "text/javascript; charset=utf-8", [".mjs"] = "text/javascript; charset=utf-8",
+        [".css"] = "text/css; charset=utf-8", [".json"] = "application/json", [".wasm"] = "application/wasm",
+        [".png"] = "image/png", [".jpg"] = "image/jpeg", [".jpeg"] = "image/jpeg", [".webp"] = "image/webp", [".svg"] = "image/svg+xml",
+        [".woff2"] = "font/woff2", [".txt"] = "text/plain; charset=utf-8",
+    };
+    // credentialless, not require-corp: the background picture comes from the other host, which sends no CORP header
+    const string Isolation = "Cross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: credentialless\r\nCross-Origin-Resource-Policy: same-origin\r\n";
+
+    static CoreWebView2WebResourceResponse Serve(CoreWebView2Environment env, string uri)
+    {
+        try
+        {
+            var path = Uri.UnescapeDataString(new Uri(uri).AbsolutePath).TrimStart('/').Replace('/', '\\');
+            var root = Path.GetFullPath(Paths.App).TrimEnd('\\') + "\\";
+            var file = Path.GetFullPath(Path.Combine(root, path));
+            if (file.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(file))
+            {
+                var type = Types.GetValueOrDefault(Path.GetExtension(file), "application/octet-stream");
+                return env.CreateWebResourceResponse(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), 200, "OK", $"Content-Type: {type}\r\n{Isolation}Cache-Control: no-cache");
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Write($"serving {uri}: {e.Message}");
+        }
+        return env.CreateWebResourceResponse(null, 404, "Not Found", Isolation.TrimEnd());
     }
 
     static void OpenOutside(string uri)

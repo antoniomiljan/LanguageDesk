@@ -34,7 +34,8 @@ env.fetch = async (url) => {
   return new Response(buf, { status: 200, headers: { 'content-length': String(buf.byteLength) } });
 };
 const wasm = env.backends.onnx.wasm;
-wasm.numThreads = 1;      // threads need a cross-origin-isolated page, which a file:// page can't be
+// threads need a cross-origin-isolated page (LanguageDesk serves it so); a file:// page can't be one
+wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
 wasm.proxy = false;
 
 let asr = null;
