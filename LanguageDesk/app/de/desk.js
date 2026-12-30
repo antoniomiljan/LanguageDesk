@@ -741,7 +741,7 @@
     if (m === 'forms') {
       const due = LD.dueCards().filter((id) => id.endsWith(':forms') || /^g:(gender|cases|adjend)$/.test(id));
       if (due.length) return taskFor(due[0]);
-      const pool = W.filter((w) => introduced(w.i) && formQuestion(w));
+      const pool = W.filter((w) => (introduced(w.i) || w.i < 150) && formQuestion(w));
       const x = Math.random();
       return x < 0.2 ? () => genderTask() : x < 0.4 ? caseTask : x < 0.6 ? adjEndingTask : () => formsTask(pick(pool.slice(-400)));
     }

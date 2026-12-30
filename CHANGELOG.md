@@ -6,6 +6,7 @@ What's new in each release of LanguageDesk. A release's notes on GitHub are its 
 
 - Setup leaves LanguageDesk running when an update finds nothing to change, and after an update it no longer says
   your desk is open again when none was open.
+- The German desk's Formen tab no longer shows “Something went wrong” before you have learned any words.
 
 ## 0.3.8 (2026-12-29)
 
