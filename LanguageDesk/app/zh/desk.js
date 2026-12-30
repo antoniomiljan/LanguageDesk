@@ -14,21 +14,22 @@
   S.notes.toneHist = S.notes.toneHist || [];
   S.notes.cod = S.notes.cod || {};
   S.notes.grammar = S.notes.grammar || {};
-  const BANDS = ['Sounds', 'Band 1', 'Band 2', 'Band 3', 'Band 4', 'Band 5', 'Band 6', 'Bands 7–9'];
+  const BAND_NO = ['', '1', '2', '3', '4', '5', '6', '7–9'];
+  const BANDS = BAND_NO.map((n, b) => (b === 0 ? LD.t('desk.tab.sounds') : LD.t(b === 7 ? 'zh.bands' : 'zh.band', { n })));
   const CODE = 'zh-CN';
 
   const ui = LD.frame({
-    title: 'LanguageDesk · Chinese', native: '中文', code: CODE, theme: 'zh', wallpaper: '../wallpapers/chinese.jpg',
+    title: `LanguageDesk · ${LD.t('lang.zh')}`, native: '中文', code: CODE, theme: 'zh', wallpaper: '../wallpapers/chinese.jpg',
     modes: [
-      { id: 'study', label: '学 Study', hint: 'Reviews, new words and grammar, mixed' },
-      { id: 'tones', label: '声调 Tones', hint: 'Tone and pinyin drills, say tones into the mic' },
-      { id: 'read', label: '读 Read', hint: 'Sentences made of words you know' },
-      { id: 'listen', label: '听 Listen', hint: 'Hear a sentence, pick its meaning' },
-      { id: 'speak', label: '说 Speak', hint: 'Shadowing: hear it, say it, compare' },
-      { id: 'write', label: '写 Write', hint: 'Draw characters stroke by stroke' },
+      { id: 'study', label: `学 ${LD.t('desk.mode.study')}`, hint: LD.t('zh.hint.study') },
+      { id: 'tones', label: `声调 ${LD.t('zh.mode.tones')}`, hint: LD.t('zh.hint.tones') },
+      { id: 'read', label: `读 ${LD.t('desk.mode.read')}`, hint: LD.t('zh.hint.read') },
+      { id: 'listen', label: `听 ${LD.t('desk.mode.listen')}`, hint: LD.t('zh.hint.listen') },
+      { id: 'speak', label: `说 ${LD.t('desk.mode.speak')}`, hint: LD.t('zh.hint.speak') },
+      { id: 'write', label: `写 ${LD.t('desk.mode.write')}`, hint: LD.t('zh.hint.write') },
     ],
   });
-  ui.stage.append(h('div', { class: 'notice' }, h('h2', {}, '加载中…'), h('p', {}, 'Loading 11,000 words')));
+  ui.stage.append(h('div', { class: 'notice' }, h('h2', {}, '加载中…'), h('p', {}, LD.t('desk.loading', { n: '11,000' }))));
   const D = await LD.dataReady;
   const W = D.words, C = D.chars, SEN = D.sentences, SY = D.syllables;
 
@@ -125,10 +126,10 @@
     const lettersOk = g === lettersOf(n).replace(/[^a-zv]/g, '');
     const tonesOk = tones.length === want.length && tones.every((t, i) => t === want[i]);
     if (lettersOk && tonesOk) return { ok: true };
-    if (lettersOk) return { ok: false, partial: true, message: tones.length ? `Tones: you typed ${tones.join('–') || 'none'}, it’s ${want.join('–') || 'neutral'}.` : 'Add the tones (numbers like ni3hao3, or marks).' };
+    if (lettersOk) return { ok: false, partial: true, message: tones.length ? LD.t('zh.tonesTyped', { typed: tones.join('–'), want: want.join('–') || LD.t('zh.neutral') }) : LD.t('zh.addTones') };
     return { ok: false };
   }
-  const TONE_NAME = { 1: 'high and flat', 2: 'rising', 3: 'low dip', 4: 'falling', 5: 'neutral (short, light)' };
+  const TONE_NAME = { 1: LD.t('zh.tone1'), 2: LD.t('zh.tone2'), 3: LD.t('zh.tone3'), 4: LD.t('zh.tone4'), 5: LD.t('zh.tone5') };
   // Pitch shapes on Chao's 1–5 scale, used for the drawn guides
   const SHAPE = { 1: [5, 5], 2: [3, 5], 3: [2, 1, 1, 4], 4: [5, 1], 5: [3, 2] };
   function contour(tones, { w = 120, h = 46, cls = 'contour' } = {}) {
@@ -194,7 +195,7 @@
       const w = i >= 0 ? W[i] : null;
       const tok = t.dataset.t;
       LD.say(tok, { force: true });
-      const box = h('div', { class: 'gloss' }, h('b', {}, tok), ' ', w ? h('span', { html: pinyinHTML(w.n) }) : '', h('div', {}, w ? w.m.join('; ') : 'not in the HSK list'));
+      const box = h('div', { class: 'gloss' }, h('b', {}, tok), ' ', w ? h('span', { html: pinyinHTML(w.n) }) : '', h('div', {}, w ? w.m.join('; ') : LD.t('zh.notInList')));
       t.append(box);
       setTimeout(() => box.remove(), 4000);
     });
@@ -218,7 +219,7 @@
     const parts = [...(d.dc || '')].filter((p) => !'⿰⿱⿲⿳⿴⿵⿶⿷⿸⿹⿺⿻？'.includes(p));
     let why = '';
     if (d.et === 'pictophonetic' && (d.sem || d.ph)) {
-      why = `${d.sem ? `<b>${d.sem}</b> gives the meaning${C[d.sem] ? ` (${C[d.sem].d})` : ''}` : ''}${d.sem && d.ph ? ', ' : ''}${d.ph ? `<b>${d.ph}</b> gives the sound${C[d.ph] && C[d.ph].p[0] ? ` (${C[d.ph].p[0]})` : ''}` : ''}.`;
+      why = `${d.sem ? LD.t('zh.givesMeaning', { part: d.sem }) + (C[d.sem] ? ` (${C[d.sem].d})` : '') : ''}${d.sem && d.ph ? ', ' : ''}${d.ph ? LD.t('zh.givesSound', { part: d.ph }) + (C[d.ph] && C[d.ph].p[0] ? ` (${C[d.ph].p[0]})` : '') : ''}.`;
     } else if (d.h) why = d.h + '.';
     // a character that is a word itself is described by the word (的 = possessive, not its rare reading “aim”)
     const own = d.w >= 0 ? W[d.w] : null;
@@ -273,8 +274,8 @@
   ];
   const lessonsDone = () => !beginner() || LESSONS.slice(0, 3).every((l) => S.notes.lessons[l.id]);
   async function lessonTask(l) {
-    const c = card(h('div', { class: 'kind' }, 'Sounds of Mandarin'), h('div', { class: 'lesson' }, h('h2', {}, l.title), l.body()));
-    await LD.next(c, { label: 'Got it' });
+    const c = card(h('div', { class: 'kind' }, LD.t('zh.lessonKind')), h('div', { class: 'lesson' }, h('h2', {}, l.title), l.body()));
+    await LD.next(c, { label: LD.t('desk.gotIt') });
     S.notes.lessons[l.id] = Date.now(); LD.save();
     // straight into a few drills on what the lesson showed
     if (l.id === 'tones') for (let k = 0; k < 6; k++) { clear(); await toneIdTask(); }
@@ -309,11 +310,11 @@
     const t = +id.split(':')[1];
     const syl = pick(FULL.slice(0, 120));
     const [ch, gloss] = SY[syl + t];
-    const c = card(h('div', { class: 'kind' }, 'Which tone?'), h('div', { class: 'prompt' }, LD.speakBtn(ch)), h('div', { class: 'sub' }, `${syl} — listen, then pick the shape`));
+    const c = card(h('div', { class: 'kind' }, LD.t('zh.whichTone')), h('div', { class: 'prompt' }, LD.speakBtn(ch)), h('div', { class: 'sub' }, LD.t('zh.pickShape', { syl })));
     LD.say(ch, { force: true });
     const r = await LD.choice(c, [1, 2, 3, 4], t - 1, { label: (x) => h('span', { class: 'toneopt' }, h('span', { html: contour([x], { w: 60, h: 30 }) }), ` ${x} · ${TONE_NAME[x]}`) });
     LD.grade(id, LD.gradeOf(r, { fast: 3000 })); toneHist(r.ok); done(r.ok);
-    c.append(h('div', { class: `feedback ${r.ok ? 'ok' : 'no'}`, html: `<b class="big t${t}">${ch}</b> ${pinyinHTML(syl + t)} — ${gloss}${r.ok ? '' : `<br>That was tone ${t}: ${TONE_NAME[t]}.`}` }));
+    c.append(h('div', { class: `feedback ${r.ok ? 'ok' : 'no'}`, html: `<b class="big t${t}">${ch}</b> ${pinyinHTML(syl + t)} — ${gloss}${r.ok ? '' : `<br>${LD.t('zh.wasTone', { t, name: TONE_NAME[t] })}`}` }));
     if (!r.ok) LD.say(ch, { force: true });
     await LD.next(c, { auto: r.ok ? 1100 : 0 });
   }
@@ -321,9 +322,9 @@
     const key = weakest(PAIRS.map((p) => `tp:${p}`)).split(':')[1];
     const w = pick(pairWords[key] || pairWords['11']);
     const opts = shuffle([key, ...shuffle(PAIRS.filter((p) => p !== key && !(key === '33' && p === '23') && !(key === '23' && p === '33'))).slice(0, 3)]);
-    const c = card(h('div', { class: 'kind' }, 'Tone pair'), h('div', { class: 'prompt' }, LD.speakBtn(w.s)), h('div', { class: 'sub' }, 'Which two tones?'));
+    const c = card(h('div', { class: 'kind' }, LD.t('zh.tonePair')), h('div', { class: 'prompt' }, LD.speakBtn(w.s)), h('div', { class: 'sub' }, LD.t('zh.whichTwo')));
     LD.say(w.s, { force: true });
-    const r = await LD.choice(c, opts, opts.indexOf(key), { label: (p) => h('span', { class: 'toneopt' }, h('span', { html: contour([+p[0], +p[1]], { w: 76, h: 30 }) }), ` ${p[0]}–${p[1]}${p === '33' ? ' (said 2–3)' : ''}`) });
+    const r = await LD.choice(c, opts, opts.indexOf(key), { label: (p) => h('span', { class: 'toneopt' }, h('span', { html: contour([+p[0], +p[1]], { w: 76, h: 30 }) }), ` ${p[0]}–${p[1]}${p === '33' ? LD.t('zh.said23') : ''}`) });
     LD.grade(`tp:${key}`, LD.gradeOf(r, { fast: 3500 })); toneHist(r.ok); done(r.ok);
     c.append(h('div', { class: `feedback ${r.ok ? 'ok' : 'no'}`, html: `<span class="big">${charsHTML(w.s, w.n)}</span> ${pinyinHTML(w.n)} — ${w.m[0]}` }));
     if (!r.ok) LD.say(w.s, { force: true });
@@ -332,9 +333,9 @@
   async function dictationTask() {
     const syl = pick(FULL.slice(0, 160)), t = 1 + (Math.random() * 4 | 0);
     const [ch, gloss] = SY[syl + t];
-    const c = card(h('div', { class: 'kind' }, 'Pinyin dictation'), h('div', { class: 'prompt' }, LD.speakBtn(ch)), h('div', { class: 'sub' }, 'Type what you hear, with the tone number (ma3)'));
+    const c = card(h('div', { class: 'kind' }, LD.t('zh.dictation')), h('div', { class: 'prompt' }, LD.speakBtn(ch)), h('div', { class: 'sub' }, LD.t('zh.dictationHow')));
     LD.say(ch, { force: true });
-    const r = await LD.typeIn(c, { placeholder: 'pinyin + tone', check: (g) => checkPinyin(g, syl + t), extras: ['1', '2', '3', '4', 'ü'] });
+    const r = await LD.typeIn(c, { placeholder: LD.t('zh.pinyinTone'), check: (g) => checkPinyin(g, syl + t), extras: ['1', '2', '3', '4', 'ü'] });
     toneHist(r.ok); done(r.ok);
     c.append(h('div', { class: `feedback ${r.ok ? 'ok' : r.partial ? 'close' : 'no'}`, html: `<b class="big t${t}">${ch}</b> ${pinyinHTML(syl + t)} — ${gloss}${r.message ? `<br>${r.message}` : ''}` }));
     await LD.next(c, { auto: r.ok ? 1100 : 0 });
@@ -474,34 +475,34 @@
     else { const syl = pick(FULL.slice(0, 80)), t = 1 + (Math.random() * 4 | 0); [text, gloss] = SY[syl + t]; n = syl + t; }
     const target = tonesOf(n);
     const canvas = h('canvas', { width: 640, height: 220, class: 'pitch' });
-    const status = h('div', { class: 'sub' }, 'Listen, then press Record and say it');
-    const rec = h('button', { class: 'primary' }, '● Record');
-    const c = card(h('div', { class: 'kind' }, 'Say the tones'),
+    const status = h('div', { class: 'sub' }, LD.t('zh.sayToneHow'));
+    const rec = h('button', { class: 'primary' }, LD.t('ui.record'));
+    const c = card(h('div', { class: 'kind' }, LD.t('zh.sayTones')),
       h('div', { class: 'prompt' }, h('span', { html: charsHTML(text, n) }), LD.speakBtn(text)),
       h('div', { class: 'sub', html: `${pinyinHTML(n)} — ${gloss}` }), canvas, status, h('div', { class: 'row end' }, rec));
     LD.say(text, { force: true });
     drawPitch(canvas, target, []);
     // On real voices the tone check fails a correct tone almost half the time, so a miss is a hint to try again,
     // never marked wrong: only a pass counts, and moving on without one counts as nothing.
-    const skip = h('button', { class: 'ghost', style: { display: 'none' } }, 'Next');
+    const skip = h('button', { class: 'ghost', style: { display: 'none' } }, LD.t('desk.next'));
     rec.after(skip);
     const result = await new Promise((res) => {
       skip.onclick = () => res(null);
       rec.onclick = async () => {
-        rec.disabled = true; status.textContent = 'Listening…';
+        rec.disabled = true; status.textContent = LD.t('desk.listening');
         try {
           const pts = await LD.recordPitch(target.length * 900 + 800, (p) => drawPitch(canvas, target, p));
           drawPitch(canvas, target, pts);
           const r = judgeTones(pts, target, { span: voiceRange(), text });
           LD.log({ kind: 'tones', target: text, pinyin: n, tones: target, heard: r ? r.heard : null, ok: r ? r.ok : null, span: voiceRange() }, pts);
-          if (!r) { status.textContent = 'I didn’t hear a voice — try again a bit louder.'; rec.disabled = false; return; }
+          if (!r) { status.textContent = LD.t('zh.noVoiceHeard'); rec.disabled = false; return; }
           learnVoice(pts);
           const { ok, heard } = r;
-          if (ok) { status.innerHTML = `${target.map((t) => (t === 5 ? 'neutral' : `tone ${t}`)).join(' + ')} — <b class="good">nice!</b>`; return res(true); }
-          const off = target.map((t, i) => (heard[i] && heard[i] !== t && t !== 5 ? `${target.length > 1 ? `syllable ${i + 1}: ` : ''}sounded more like tone ${heard[i]}, aim for tone ${t}` : null)).filter(Boolean);
-          status.innerHTML = `${off.length ? off.join('; ') : 'Not quite clear'} — follow the shape on the chart and try again, or go on.`;
-          rec.disabled = false; rec.textContent = '● Try again'; skip.style.display = '';
-        } catch (e) { status.textContent = 'The microphone is not available: ' + e.message; res(null); }
+          if (ok) { status.innerHTML = `${target.map((t) => (t === 5 ? LD.t('zh.neutral') : LD.t('zh.toneN', { t }))).join(' + ')} — <b class="good">${LD.t('zh.nice')}</b>`; return res(true); }
+          const off = target.map((t, i) => (heard[i] && heard[i] !== t && t !== 5 ? `${target.length > 1 ? LD.t('zh.syllable', { n: i + 1 }) : ''}${LD.t('zh.soundedLike', { heard: heard[i], t })}` : null)).filter(Boolean);
+          status.innerHTML = LD.t('zh.tryAgainHow', { what: off.length ? off.join('; ') : LD.t('zh.notClear') });
+          rec.disabled = false; rec.textContent = LD.t('zh.tryAgain'); skip.style.display = '';
+        } catch (e) { status.textContent = LD.t('zh.noMic', { error: e.message }); res(null); }
       };
     });
     if (result != null) { toneHist(result); done(result); }
@@ -540,17 +541,17 @@
     const ex = w.ex >= 0 ? SEN[w.ex] : null;
     const chars = [...new Set(w.s)].map(charBreakdown).filter(Boolean);
     const c = card(
-      h('div', { class: 'kind' }, `New word · ${BANDS[bandOf(w.l)]}`),
+      h('div', { class: 'kind' }, `${LD.t('desk.newWord')} · ${BANDS[bandOf(w.l)]}`),
       h('div', { class: 'prompt zhbig', html: charsHTML(w.s, w.n) }),
       h('div', { class: 'sub' }, h('span', { html: pinyinHTML(w.n) }), ' ', LD.speakBtn(w.s), h('span', { html: contour(tonesOf(w.n), { w: 30 * w.s.length + 20, h: 26 }) })),
       h('div', { class: 'meaning' }, w.m.slice(0, 2).join(' · '), h('span', { class: 'tag' }, w.pos)),
-      w.cl.length ? h('div', { class: 'sub' }, 'Measure word: ', w.cl.map((x) => h('b', {}, `一${x} `)), ` ${w.s}`) : null,
+      w.cl.length ? h('div', { class: 'sub' }, LD.t('zh.measureWord'), w.cl.map((x) => h('b', {}, `一${x} `)), ` ${w.s}`) : null,
       chars.length ? h('div', { class: 'chars' }, chars) : null,
       ex ? h('div', { class: 'example' }, h('div', { class: 'zhsen', html: sentenceHTML(ex, { pinyin: 'all', target: w.i }) }), h('div', { class: 'dim' }, ex.e), LD.speakBtn(ex.z, { rate: 0.85 })) : null,
     );
     if (ex) glossOnClick($('.zhsen', c));
     LD.say(w.s, { force: true }).then(() => ex && sleep(400).then(() => mode === 'study' && LD.say(ex.z, { rate: 0.85 })));
-    await LD.next(c, { label: 'Got it' });
+    await LD.next(c, { label: LD.t('desk.gotIt') });
     LD.grade(`w:${w.i}:read`, 3);       // the read skill starts now and comes back in ten minutes
     clear();
     await listenTask(w, true);
@@ -558,7 +559,7 @@
   }
   async function listenTask(w, first) {
     const opts = shuffle([w, ...distractors(w)]);
-    const c = card(h('div', { class: 'kind' }, first ? 'Check: what did you hear?' : 'Listen'), h('div', { class: 'prompt' }, LD.speakBtn(w.s)), h('div', { class: 'sub' }, 'Pick the meaning'));
+    const c = card(h('div', { class: 'kind' }, LD.t(first ? 'desk.checkHeard' : 'desk.mode.listen')), h('div', { class: 'prompt' }, LD.speakBtn(w.s)), h('div', { class: 'sub' }, LD.t('desk.pickMeaning')));
     LD.say(w.s, { force: true });
     const r = await LD.choice(c, opts, opts.indexOf(w), { label: (x) => x.m[0] });
     LD.grade(`w:${w.i}:listen`, LD.gradeOf(r, { fast: 3500 })); done(r.ok);
@@ -567,47 +568,47 @@
     await LD.next(c, { auto: r.ok ? 1200 : 0 });
   }
   async function readTask(w) {
-    const c = card(h('div', { class: 'kind' }, 'Read it'), h('div', { class: 'prompt zhbig' }, w.s), h('div', { class: 'sub' }, 'Type the pinyin with tones'));
-    const r = await LD.typeIn(c, { placeholder: 'e.g. ni3hao3', check: (g) => checkPinyin(g, w.n), extras: ['1', '2', '3', '4', 'ü'] });
+    const c = card(h('div', { class: 'kind' }, LD.t('desk.readIt')), h('div', { class: 'prompt zhbig' }, w.s), h('div', { class: 'sub' }, LD.t('zh.readHow')));
+    const r = await LD.typeIn(c, { placeholder: LD.t('zh.readPlaceholder'), check: (g) => checkPinyin(g, w.n), extras: ['1', '2', '3', '4', 'ü'] });
     LD.grade(`w:${w.i}:read`, LD.gradeOf(r, { fast: 5000, slow: 15000 })); done(r.ok);
     c.append(h('div', { class: `feedback ${r.ok ? 'ok' : r.partial ? 'close' : 'no'}`, html: `<span class="big">${charsHTML(w.s, w.n)}</span> ${pinyinHTML(w.n)} — ${w.m.join('; ')}${r.message ? `<br>${r.message}` : ''}` }));
     LD.say(w.s);
     await LD.next(c, { auto: r.ok ? 1500 : 0 });
   }
   async function recallTask(w) {
-    const c = card(h('div', { class: 'kind' }, 'Say it in Chinese'), h('div', { class: 'prompt small' }, w.m[0]),
-      h('div', { class: 'sub' }, w.m.slice(1).join(' · '), w.cl.length ? ` · counted with ${w.cl[0]}` : '', h('span', { class: 'tag' }, w.pos)));
+    const c = card(h('div', { class: 'kind' }, LD.t('zh.recallKind')), h('div', { class: 'prompt small' }, w.m[0]),
+      h('div', { class: 'sub' }, w.m.slice(1).join(' · '), w.cl.length ? LD.t('zh.countedWith', { cl: w.cl[0] }) : '', h('span', { class: 'tag' }, w.pos)));
     let r;
     if (LD.canListen()) {
       const status = h('div', { class: 'sub' });
-      const typeInstead = h('button', { class: 'ghost' }, 'Type pinyin instead');
-      const talk = h('button', { class: 'primary' }, '● Speak');
+      const typeInstead = h('button', { class: 'ghost' }, LD.t('zh.typeInstead'));
+      const talk = h('button', { class: 'primary' }, LD.t('desk.speak'));
       c.append(h('div', { class: 'row end' }, typeInstead, talk), status);
       r = await new Promise((res) => {
         const t0 = performance.now();
         LD.keys((e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); talk.click(); } });
         talk.onclick = async () => {
-          talk.disabled = true; status.textContent = 'Listening…';
+          talk.disabled = true; status.textContent = LD.t('desk.listening');
           try {
             const alts = await LD.hear(CODE, 6000, w.s);
             const hit = alts.some((a) => soundHas(a, w.s, SOUNDS));
-            status.textContent = alts.length ? `Heard: ${alts[0]}` : 'Didn’t catch that.';
+            status.textContent = alts.length ? LD.t('desk.heardPlain', { text: alts[0] }) : LD.t('desk.didntCatchShort');
             if (!alts.length) { talk.disabled = false; return; }
             const logId = LD.log({ kind: 'word', target: w.s, pinyin: w.n, heard: alts[0], ok: hit });
             res(hit ? { ok: true, ms: performance.now() - t0 } : { ok: false, heard: alts[0], ms: performance.now() - t0, logId });
-          } catch (e) { status.textContent = e.message + ' — type it instead.'; typeInstead.click(); }
+          } catch (e) { status.textContent = e.message + LD.t('desk.typeItInstead'); typeInstead.click(); }
         };
-        typeInstead.onclick = async () => { talk.remove(); typeInstead.remove(); res(await LD.typeIn(c, { placeholder: 'pinyin + tones', check: (g) => checkPinyin(g, w.n), extras: ['1', '2', '3', '4', 'ü'] })); };
+        typeInstead.onclick = async () => { talk.remove(); typeInstead.remove(); res(await LD.typeIn(c, { placeholder: LD.t('zh.pinyinTones'), check: (g) => checkPinyin(g, w.n), extras: ['1', '2', '3', '4', 'ü'] })); };
       });
     } else {
-      r = await LD.typeIn(c, { placeholder: 'pinyin + tones', check: (g) => checkPinyin(g, w.n), extras: ['1', '2', '3', '4', 'ü'] });
+      r = await LD.typeIn(c, { placeholder: LD.t('zh.pinyinTones'), check: (g) => checkPinyin(g, w.n), extras: ['1', '2', '3', '4', 'ü'] });
     }
     const fb = h('div', { class: `feedback ${r.ok ? 'ok' : r.partial ? 'close' : 'no'}`, html: `<span class="big">${charsHTML(w.s, w.n)}</span> ${pinyinHTML(w.n)}${r.message ? `<br>${r.message}` : ''}` });
     c.append(fb);
     LD.say(w.s, { force: true });
     if (!r.ok && r.heard) {
       // speech recognition can mishear a learner; let them overrule it after listening
-      fb.append(h('div', { class: 'row' }, h('button', { class: 'ghost', onclick: (e) => { r.ok = true; r.partial = true; e.target.disabled = true; fb.className = 'feedback close'; r.logId?.then((id) => LD.logUpdate(id, { overruled: true })); } }, 'I said it right')));
+      fb.append(h('div', { class: 'row' }, h('button', { class: 'ghost', onclick: (e) => { r.ok = true; r.partial = true; e.target.disabled = true; fb.className = 'feedback close'; r.logId?.then((id) => LD.logUpdate(id, { overruled: true })); } }, LD.t('desk.saidRight'))));
     }
     await LD.next(c, { auto: r.ok && !r.partial ? 1500 : 0 });
     LD.grade(`w:${w.i}:recall`, LD.gradeOf(r, { fast: 5000, slow: 15000 })); done(r.ok);
@@ -616,13 +617,13 @@
     const d = C[ch], own = d.w >= 0 ? W[d.w] : null;
     const w = own || W.find((x) => x.s.includes(ch) && introduced(x.i)) || W.find((x) => x.s.includes(ch));
     const box = h('div', { class: 'writer' });
-    const status = h('span', { class: 'sub' }, 'Draw it stroke by stroke with the mouse');
+    const status = h('span', { class: 'sub' }, LD.t('desk.drawHow'));
     let hinted = false, writer;
-    const show = h('button', { class: 'ghost', onclick: () => { hinted = true; writer.showOutline(); } }, 'Show outline');
-    const c = card(h('div', { class: 'kind' }, 'Write it'),
+    const show = h('button', { class: 'ghost', onclick: () => { hinted = true; writer.showOutline(); } }, LD.t('desk.showOutline'));
+    const c = card(h('div', { class: 'kind' }, LD.t('desk.writeIt')),
       own ? h('div', { class: 'meaning' }, h('b', { html: pinyinHTML(own.n) }), ' — ', own.m[0])
         : h('div', { class: 'meaning' }, h('b', {}, (d.p || []).join(', ')), ' — ', d.d),
-      !own && w ? h('div', { class: 'sub' }, 'as in ', h('span', { html: w.s.replace(ch, '<b>＿</b>') }), ` ${w.p} (${w.m[0]})`) : null,
+      !own && w ? h('div', { class: 'sub' }, LD.t('desk.asIn'), h('span', { html: w.s.replace(ch, '<b>＿</b>') }), ` ${w.p} (${w.m[0]})`) : null,
       box, h('div', { class: 'wtools' }, status, show));
     const accent = getComputedStyle(document.body).getPropertyValue('--accent').trim();
     // the pad takes the room left on screen (up to 300 px), so the instruction and "Show outline" under it stay in
@@ -640,7 +641,7 @@
       const t0 = performance.now();
       writer.quiz({ onComplete: ({ totalMistakes }) => res({ ok: totalMistakes <= 3, hinted: hinted || totalMistakes > 0, mistakes: totalMistakes, ms: performance.now() - t0 }) });
     });
-    status.textContent = r.mistakes ? `${r.mistakes} slip${r.mistakes === 1 ? '' : 's'}` : 'Perfect';
+    status.textContent = r.mistakes ? LD.t(r.mistakes === 1 ? 'desk.slips.one' : 'desk.slips', { n: r.mistakes }) : LD.t('desk.perfect');
     LD.grade(`c:${ch}:write`, r.ok ? (r.hinted ? 2 : 3) : 1); done(r.ok);
     LD.say(ch);
     await LD.next(c, { auto: r.ok ? 1200 : 0 });
@@ -653,11 +654,11 @@
     return out;
   };
   async function grammarIntro(g) {
-    const c = card(h('div', { class: 'kind' }, `Grammar · ${BANDS[g.band]}`),
+    const c = card(h('div', { class: 'kind' }, `${LD.t('desk.tab.grammar')} · ${BANDS[g.band]}`),
       h('div', { class: 'lesson' }, h('h2', {}, g.title), h('div', { class: 'form' }, g.form), h('p', { html: g.note }),
         h('div', { class: 'ex' }, h('div', { class: 'zhsen' }, g.ex[0]), h('div', { class: 'dim' }, g.ex[1]), LD.speakBtn(g.ex[0], { rate: 0.85 }))));
     LD.say(g.ex[0], { rate: 0.85 });
-    await LD.next(c, { label: 'Try it' });
+    await LD.next(c, { label: LD.t('desk.tryIt') });
     S.notes.grammar[g.id] = Date.now();
     clear();
     await grammarDrill(g);
@@ -667,7 +668,7 @@
     if (!pool.length) { LD.grade(`g:${g.id}`, 3); return; }
     const sen = SEN[pick(pool.slice(0, 40))];
     const pieces = tokensOf(sen);
-    const c = card(h('div', { class: 'kind' }, `Build the sentence · ${g.title}`), h('div', { class: 'prompt small' }, sen.e), h('div', { class: 'sub' }, g.form));
+    const c = card(h('div', { class: 'kind' }, LD.t('desk.buildSentence', { title: g.title })), h('div', { class: 'prompt small' }, sen.e), h('div', { class: 'sub' }, g.form));
     const r = await LD.builder(c, pieces, { joiner: '' });
     LD.grade(`g:${g.id}`, r.ok ? 3 : 1); done(r.ok);
     c.append(h('div', { class: `feedback ${r.ok ? 'ok' : 'no'}` }, h('div', { class: 'zhsen', html: sentenceHTML(sen, { pinyin: 'all' }) }), h('div', { class: 'dim' }, sen.e)));
@@ -691,25 +692,25 @@
   // ---------- graded input ----------
   async function readingTask() {
     const pool = sentencesWith((s) => s.k.length >= 3);
-    if (!pool.length) return emptyNotice('Reading starts after your first words.');
+    if (!pool.length) return emptyNotice(LD.t('desk.later.read'));
     const sen = SEN[pick(pool.slice(-200))];
-    const c = card(h('div', { class: 'kind' }, 'Read'), h('div', { class: 'zhsen big', html: sentenceHTML(sen, { pinyin: 'weak' }) }),
-      h('div', { class: 'sub' }, 'Click a word for its meaning. Pinyin shows only over words you don’t know well yet.'));
+    const c = card(h('div', { class: 'kind' }, LD.t('desk.mode.read')), h('div', { class: 'zhsen big', html: sentenceHTML(sen, { pinyin: 'weak' }) }),
+      h('div', { class: 'sub' }, LD.t('zh.clickWord')));
     glossOnClick($('.zhsen', c));
     const reveal = h('div', { class: 'feedback', style: { display: 'none' } }, sen.e, ' ', LD.speakBtn(sen.z, { rate: 0.9 }));
     c.append(reveal);
-    await LD.next(c, { label: 'Show the meaning' });
+    await LD.next(c, { label: LD.t('desk.showMeaning') });
     reveal.style.display = '';
     LD.say(sen.z, { rate: 0.9 });
-    const g = await LD.rate(c, ['Didn’t get it', 'Partly', 'Understood', 'Easy']);
+    const g = await LD.rate(c, [LD.t('desk.read1'), LD.t('desk.read2'), LD.t('desk.read3'), LD.t('desk.read4')]);
     done(g >= 3);
   }
   async function listeningTask() {
     const pool = sentencesWith((s) => s.k.length >= 3, { maxUnknown: 0 });
-    if (pool.length < 4) return emptyNotice('Listening starts after your first words.');
+    if (pool.length < 4) return emptyNotice(LD.t('desk.later.listen'));
     const sen = SEN[pick(pool.slice(-150))];
     const opts = shuffle([sen, ...shuffle(pool.filter((x) => SEN[x].e !== sen.e)).slice(0, 3).map((x) => SEN[x])]);
-    const c = card(h('div', { class: 'kind' }, 'Listen'), h('div', { class: 'prompt' }, LD.speakBtn(sen.z, { rate: 0.9 })), h('div', { class: 'sub' }, 'What did you hear?'));
+    const c = card(h('div', { class: 'kind' }, LD.t('desk.mode.listen')), h('div', { class: 'prompt' }, LD.speakBtn(sen.z, { rate: 0.9 })), h('div', { class: 'sub' }, LD.t('desk.whatHeard')));
     LD.say(sen.z, { rate: 0.9, force: true });
     const r = await LD.choice(c, opts, opts.indexOf(sen), { label: (x) => x.e });
     done(r.ok);
@@ -719,33 +720,33 @@
   }
   async function shadowTask() {
     const pool = sentencesWith((s) => s.k.length >= 3 && s.z.length <= 12, { maxUnknown: 0 });
-    if (!pool.length) return emptyNotice('Speaking practice starts after your first words.');
+    if (!pool.length) return emptyNotice(LD.t('desk.later.speak'));
     const sen = SEN[pick(pool.slice(-150))];
-    const status = h('div', { class: 'sub' }, 'Listen, then say the whole sentence.');
-    const c = card(h('div', { class: 'kind' }, 'Shadowing'), h('div', { class: 'zhsen big', html: sentenceHTML(sen, { pinyin: 'all' }) }),
+    const status = h('div', { class: 'sub' }, LD.t('desk.shadowHow'));
+    const c = card(h('div', { class: 'kind' }, LD.t('desk.shadowing')), h('div', { class: 'zhsen big', html: sentenceHTML(sen, { pinyin: 'all' }) }),
       h('div', { class: 'sub' }, sen.e, ' ', LD.speakBtn(sen.z, { rate: 0.85 })), status);
     glossOnClick($('.zhsen', c));
     LD.say(sen.z, { rate: 0.85, force: true });
     if (!LD.canListen()) {
       const r = await LD.selfCheck(c, sen.z, { rate: 0.85, maxMs: 12000 });
       if (r) { done(r.ok); return LD.next(c); }
-      status.textContent = 'Say it along with the voice a few times, then rate yourself.';
-      const g = await LD.rate(c, ['Couldn’t', 'Stumbled', 'Said it', 'Smooth']);
+      status.textContent = LD.t('desk.shadowSelf');
+      const g = await LD.rate(c, [LD.t('desk.shadow1'), LD.t('desk.shadow2'), LD.t('desk.shadow3'), LD.t('desk.shadow4')]);
       return done(g >= 3);
     }
-    const talk = h('button', { class: 'primary' }, '● Speak');
+    const talk = h('button', { class: 'primary' }, LD.t('desk.speak'));
     c.append(h('div', { class: 'row end' }, talk));
     const ok = await new Promise((res) => {
       LD.keys((e) => { if (e.key === ' ') { e.preventDefault(); talk.click(); } });
       talk.onclick = async () => {
-        talk.disabled = true; status.textContent = 'Listening…';
+        talk.disabled = true; status.textContent = LD.t('desk.listening');
         try {
           const alts = await LD.hear(CODE, 9000);
           const target = sen.z.replace(/[^\p{Script=Han}]/gu, '');
           const scored = alts.map((a) => ({ a, m: soundMatch(a, target, SOUNDS) })).sort((x, y) => y.m.score - x.m.score);
           const best = scored[0] || { a: '', m: soundMatch('', target, SOUNDS) };
           const marked = [...target].map((ch, i) => `<span class="${best.m.hit[i] ? 'good' : 'bad'}">${ch}</span>`).join('');
-          status.innerHTML = `Heard: ${best.a || '…'}<br><span class="zhsen">${marked}</span> — ${Math.round(100 * best.m.score)}%`;
+          status.innerHTML = `${LD.t('desk.heardPlain', { text: best.a || '…' })}<br><span class="zhsen">${marked}</span> — ${Math.round(100 * best.m.score)}%`;
           LD.log({ kind: 'sentence', target: sen.z, heard: alts[0] || '', score: Math.round(100 * best.m.score) / 100, ok: alts.length > 0 && best.m.score >= 0.8 });
           if (!alts.length) { talk.disabled = false; return; }
           res(best.m.score >= 0.8);
@@ -828,7 +829,7 @@
       if (due.length) return taskFor(due[0]);
       const ch = writeChars()[0] || [...new Set(W.filter((w) => introduced(w.i) && w.l <= 3).map((w) => w.s).join(''))].find((c) => C[c] && C[c].n && !LD.isDue(LD.card(`c:${c}:write`)) && !LD.card(`c:${c}:write`));
       if (ch) return () => writeTask(ch);
-      return () => emptyNotice('Characters to write appear once you can say their words from memory.');
+      return () => emptyNotice(LD.t('zh.writeLater'));
     }
   }
   async function run(m) {
@@ -837,7 +838,7 @@
     while (my === gen) {
       clear();
       const task = nextFor(m);
-      try { await task(); } catch (e) { console.error(e); card(h('div', { class: 'notice' }, h('p', {}, 'Something went wrong: ' + e.message))); await sleep(1500); }
+      try { await task(); } catch (e) { console.error(e); card(h('div', { class: 'notice' }, h('p', {}, LD.t('desk.error', { error: e.message })))); await sleep(1500); }
       if (my !== gen) return;
     }
   }
@@ -850,30 +851,30 @@
     const band = lessonsDone() ? currentBand() : 0;
     const ws = band ? W.filter((w) => bandOf(w.l) === band) : [];
     const pct = band ? ws.filter((w) => introduced(w.i)).length / ws.length : (Object.keys(S.notes.lessons).length / 3);
-    LD.hud({ due, levelText: band ? `HSK ${BANDS[band].replace('Band ', '').replace('Bands ', '')}` : '声调', levelPct: pct });
+    LD.hud({ due, levelText: band ? `HSK ${BAND_NO[band]}` : '声调', levelPct: pct });
     renderLeft(); renderRight();
   }
   function renderLeft() {
     const L = ui.left; L.innerHTML = '';
-    const tabs = h('div', { class: 'subtabs' }, [['path', 'Path'], ['tones', 'Tones'], ['pinyin', 'Pinyin'], ['grammar', 'Grammar'], ['words', 'Words']]
+    const tabs = h('div', { class: 'subtabs' }, [['path', LD.t('desk.tab.path')], ['tones', LD.t('zh.mode.tones')], ['pinyin', LD.t('zh.tab.pinyin')], ['grammar', LD.t('desk.tab.grammar')], ['words', LD.t('desk.tab.words')]]
       .map(([id, label]) => h('button', { class: leftTab === id ? 'on' : '', onclick: () => { leftTab = id; renderLeft(); } }, label)));
     L.append(tabs);
     if (leftTab === 'path') {
       const band = currentBand();
       const steps = [h('div', { class: `step ${lessonsDone() ? 'done' : 'now'}` }, h('span', { class: 'dot' }, lessonsDone() ? '✓' : '·'),
-        h('div', {}, 'Sounds & tones', h('small', {}, `tone accuracy ${Math.round(toneAccuracy() * 100)}% (last 40)`), h('div', { class: 'bar' }, h('i', { style: { width: `${toneAccuracy() * 100}%` } }))), h('span', {}, ''))];
+        h('div', {}, LD.t('zh.pathSounds'), h('small', {}, LD.t('zh.toneAccuracy', { n: Math.round(toneAccuracy() * 100) })), h('div', { class: 'bar' }, h('i', { style: { width: `${toneAccuracy() * 100}%` } }))), h('span', {}, ''))];
       for (let b = 1; b <= 7; b++) {
         const ws = W.filter((w) => bandOf(w.l) === b);
         const intro = ws.filter((w) => introduced(w.i)).length;
         const known = ws.filter((w) => LD.level(wordCard(w.i, 'read')) >= 3).length;
         const state = intro >= ws.length * 0.9 ? 'done' : b === band && lessonsDone() ? 'now' : b > band ? 'locked' : '';
         steps.push(h('div', { class: `step ${state}` }, h('span', { class: 'dot' }, state === 'done' ? '✓' : b),
-          h('div', {}, `${BANDS[b]} `, h('small', {}, b - 1 < LEVELS.indexOf(LV.start) ? LV.bandInfo(b - 1).text : `${intro} / ${ws.length} met · ${known} solid${b === 7 ? ' · fluent' : ''}`), h('div', { class: 'bar' }, h('i', { style: { width: `${100 * intro / ws.length}%` } })))));
+          h('div', {}, `${BANDS[b]} `, h('small', {}, b - 1 < LEVELS.indexOf(LV.start) ? LV.bandInfo(b - 1).text : LD.t('zh.bandInfo', { met: intro, total: ws.length, solid: known }) + (b === 7 ? LD.t('zh.fluent') : '')), h('div', { class: 'bar' }, h('i', { style: { width: `${100 * intro / ws.length}%` } })))));
       }
-      L.append(LD.section('From zero to fluent', h('div', { class: 'path' }, steps)), LV.startPicker(),
-        LD.section('How it works', h('p', { class: 'dim small' }, 'Each word is practised as separate skills — hearing it, reading it, saying it from memory and (for the first three bands) writing its characters. Each comes back just before you would forget it. Wrong answers come back within minutes.')));
+      L.append(LD.section(LD.t('zh.pathTitle'), h('div', { class: 'path' }, steps)), LV.startPicker(),
+        LD.section(LD.t('desk.howItWorks'), h('p', { class: 'dim small' }, LD.t('zh.howItWorks'))));
     } else if (leftTab === 'tones') {
-      L.append(LD.section('Tone pairs', h('p', { class: 'dim small' }, 'Click to hear. Colour = your accuracy on that pair.'),
+      L.append(LD.section(LD.t('zh.tonePairs'), h('p', { class: 'dim small' }, LD.t('zh.tonePairsHow')),
         h('div', { class: 'pairgrid' }, PAIRS.map((p) => {
           const c = LD.card(`tp:${p}`), w = (pairWords[p] || [])[0];
           return h('button', { class: `pair ${c ? (c.s >= 4 ? 'good' : c.lapses ? 'weak' : '') : ''}`, onclick: () => w && LD.say(w.s, { force: true }), title: w ? `${w.s} ${w.p} — ${w.m[0]}` : '' },
@@ -882,17 +883,17 @@
     } else if (leftTab === 'pinyin') {
       const groups = {};
       for (const s of FULL) { const ini = (s.match(/^(zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])/) || ['∅'])[0]; (groups[ini] = groups[ini] || []).push(s); }
-      L.append(LD.section('Pinyin chart', h('p', { class: 'dim small' }, 'Click a syllable to hear its four tones.'),
+      L.append(LD.section(LD.t('zh.pinyinChart'), h('p', { class: 'dim small' }, LD.t('zh.pinyinChartHow')),
         h('div', { class: 'pychart' }, Object.entries(groups).map(([ini, list]) => h('div', { class: 'pyrow' }, h('b', {}, ini), list.map((s) => h('button', { onclick: async () => { for (let t = 1; t <= 4; t++) { await LD.say(SY[s + t][0], { force: true }); await sleep(150); } } }, s)))))));
     } else if (leftTab === 'grammar') {
-      L.append(LD.section('Grammar patterns', h('div', { class: 'glist' }, ZH_GRAMMAR.map((g) => {
+      L.append(LD.section(LD.t('zh.grammarPatterns'), h('div', { class: 'glist' }, ZH_GRAMMAR.map((g) => {
         const seen = S.notes.grammar[g.id];
-        return h('details', { class: seen ? '' : 'locked' }, h('summary', {}, h('span', { class: 'tag' }, BANDS[g.band].replace('Band ', 'B')), g.title),
+        return h('details', { class: seen ? '' : 'locked' }, h('summary', {}, h('span', { class: 'tag' }, `B${BAND_NO[g.band]}`), g.title),
           h('div', { class: 'form' }, g.form), h('p', { html: g.note }), h('div', { class: 'ex' }, g.ex[0], ' — ', h('span', { class: 'dim' }, g.ex[1]), LD.speakBtn(g.ex[0])));
       }))));
     } else {
       const recent = Object.entries(S.cards).filter(([id]) => /^w:\d+:listen$/.test(id)).sort((a, b) => b[1].first - a[1].first).slice(0, 60);
-      L.append(LD.section(`Your words (${Object.keys(S.cards).filter((id) => /^w:\d+:listen$/.test(id)).length})`,
+      L.append(LD.section(LD.t('desk.yourWords', { n: Object.keys(S.cards).filter((id) => /^w:\d+:listen$/.test(id)).length }),
         h('div', { class: 'wlist' }, recent.map(([id]) => {
           const w = W[+id.split(':')[1]];
           const lv = LD.level(wordCard(w.i, 'read'));
@@ -923,7 +924,7 @@
     const ch = S.notes.cod[day], d = C[ch] || {};
     const anim = h('div', { class: 'cod' });
     const uses = W.filter((w) => w.s.includes(ch) && (introduced(w.i) || w.l <= 2)).slice(0, 4);
-    R.append(LD.section('今日汉字 · Character of the day', anim, charBreakdown(ch) || '',
+    R.append(LD.section(LD.t('zh.charOfDay'), anim, charBreakdown(ch) || '',
       h('div', { class: 'uses' }, uses.map((w) => h('div', { class: 'wl', onclick: () => LD.say(w.s, { force: true }) }, h('b', {}, w.s), h('span', { html: pinyinHTML(w.n) }), h('span', { class: 'dim' }, w.m[0]))))));
     if (window.HanziWriter && d.n) {
       const accent = getComputedStyle(document.body).getPropertyValue('--accent').trim();
@@ -933,14 +934,14 @@
     }
     const r = LD.dayRec(), words = Object.keys(S.cards).filter((id) => /^w:\d+:listen$/.test(id)).length;
     const solid = Object.entries(S.cards).filter(([id, c]) => /:read$/.test(id) && LD.level(c) >= 3).length;
-    R.append(LD.section('Today',
-      h('div', { class: 'stat' }, 'Answers', h('b', {}, `${r.answers}${r.answers ? ` · ${Math.round(100 * r.right / r.answers)}% right` : ''}`)),
-      h('div', { class: 'stat' }, 'Study time', h('b', {}, `${Math.round(r.secs / 60)} min`)),
-      h('div', { class: 'stat' }, 'New today', h('b', {}, `${r.new}`)),
-      h('div', { class: 'stat' }, 'Words met · solid', h('b', {}, `${words} · ${solid}`)),
-      h('div', { class: 'stat' }, 'Characters written', h('b', {}, `${Object.keys(S.cards).filter((id) => id.startsWith('c:')).length}`))));
-    R.append(LD.section('Last 18 weeks', LD.heatmap()));
-    R.append(LD.section('Beyond the desk', h('p', { class: 'dim small' }, BEYOND[lessonsDone() ? currentBand() : 0])));
+    R.append(LD.section(LD.t('desk.today'),
+      h('div', { class: 'stat' }, LD.t('desk.answers'), h('b', {}, `${r.answers}${r.answers ? LD.t('desk.right', { n: Math.round(100 * r.right / r.answers) }) : ''}`)),
+      h('div', { class: 'stat' }, LD.t('desk.studyTime'), h('b', {}, LD.t('desk.min', { n: Math.round(r.secs / 60) }))),
+      h('div', { class: 'stat' }, LD.t('desk.newToday'), h('b', {}, `${r.new}`)),
+      h('div', { class: 'stat' }, LD.t('desk.wordsSolid'), h('b', {}, `${words} · ${solid}`)),
+      h('div', { class: 'stat' }, LD.t('zh.charsWritten'), h('b', {}, `${Object.keys(S.cards).filter((id) => id.startsWith('c:')).length}`))));
+    R.append(LD.section(LD.t('desk.weeks'), LD.heatmap()));
+    R.append(LD.section(LD.t('desk.beyond'), h('p', { class: 'dim small' }, BEYOND[lessonsDone() ? currentBand() : 0])));
   }
 
   refresh();

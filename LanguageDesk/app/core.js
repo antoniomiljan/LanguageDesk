@@ -118,7 +118,7 @@ const LD = (() => {
   }
   function importProgress(file) {
     const r = new FileReader();
-    r.onload = () => { try { const d = JSON.parse(r.result); if (d.cards) { clearTimeout(saveTimer); localStorage.setItem('ld-' + lang, r.result); placeOf = null; S = null; location.reload(); } } catch (e) { alert('That file is not a LanguageDesk backup.'); } };
+    r.onload = () => { try { const d = JSON.parse(r.result); if (d.cards) { clearTimeout(saveTimer); localStorage.setItem('ld-' + lang, r.result); placeOf = null; S = null; location.reload(); } } catch (e) { alert(t('ui.notBackup')); } };
     r.readAsText(file);
   }
 
@@ -234,7 +234,7 @@ const LD = (() => {
     u.voice = (onlineFailed ? null : list.find((v) => v.name === S.settings.voicePick)) || list[0] || null;
     u.lang = opts.code || speechCode;
     u.rate = (opts.rate || 1) * S.settings.rate;
-    if (!list.length && voiceList.length) toast('No voice for this language on this PC. Settings → Time & language → Speech can add one.');
+    if (!list.length && voiceList.length) toast(t('ui.noVoice'));
     return (speaking = new Promise((res) => {
       let started = false;
       u.onstart = () => (started = true);
@@ -244,11 +244,11 @@ const LD = (() => {
         if (isOnline(u.voice) && !onlineFailed) {
           onlineFailed = true;
           const local = voices(u.lang).find((v) => !isOnline(v));
-          if (local) { toast(`The online voice isn't working, so ${local.name.replace(/^Microsoft /, '')} (on this PC) reads instead.`); return say(text, opts).then(res); }
+          if (local) { toast(t('ui.onlineVoiceFallback', { voice: local.name.replace(/^Microsoft /, '') })); return say(text, opts).then(res); }
         }
         toast(isOnline(u.voice) || onlineFailed
-          ? `The online voices aren't working and this PC has no ${langName()} voice of its own. Click the LanguageDesk tray icon with the right mouse button → Install offline voices.`
-          : `The voice couldn't play (${e.error}).`, 14000);
+          ? t('ui.onlineVoicesFailed', { lang: langName() })
+          : t('ui.voiceError', { error: e.error }), 14000);
         res();
       };
       // speaking straight after cancel() is sometimes dropped by Chromium
@@ -256,21 +256,21 @@ const LD = (() => {
       setTimeout(() => {
         if (started || utterance !== u) return;
         if (isOnline(u.voice) && !onlineFailed) return u.onerror({ error: 'no start' });
-        toast('The voice didn’t start. Check the sound is on, or pick another voice in Settings.');
+        toast(t('ui.voiceNoStart'));
       }, 4000);
       setTimeout(res, 2500 + text.length * 400);   // never hang if the voice never reports the end
     }));
   }
   let utterance = null, toastTimer = 0;
-  // per language: English name, Whisper's language, the date line, the voice sample
+  // per language: Whisper's language, the date line, the voice sample; the name is lang.<code> in text/en.js
   const LANGS = {
-    zh: { name: 'Chinese', whisper: 'chinese', hello: '你好，我们开始吧。' },
-    ja: { name: 'Japanese', whisper: 'japanese', hello: 'こんにちは。始めましょう。' },
-    nb: { name: 'Norwegian', whisper: 'norwegian', hello: 'Hei! Skal vi begynne?', date: 'nb-NO' },
-    de: { name: 'German', whisper: 'german', hello: 'Hallo! Wollen wir anfangen?', date: 'de-DE' },
+    zh: { whisper: 'chinese', hello: '你好，我们开始吧。' },
+    ja: { whisper: 'japanese', hello: 'こんにちは。始めましょう。' },
+    nb: { whisper: 'norwegian', hello: 'Hei! Skal vi begynne?', date: 'nb-NO' },
+    de: { whisper: 'german', hello: 'Hallo! Wollen wir anfangen?', date: 'de-DE' },
   };
   const langOf = (code) => LANGS[code.slice(0, 2).toLowerCase()] || LANGS.nb;
-  function langName() { return langOf(speechCode).name; }
+  function langName() { const k = speechCode.slice(0, 2).toLowerCase(); return t('lang.' + (LANGS[k] ? k : 'nb')); }
   function toast(msg, ms = 6000) {
     let t = document.querySelector('.toast');
     if (!t) document.body.append((t = h('div', { class: 'toast panel' })));
@@ -293,13 +293,13 @@ const LD = (() => {
   function hear(code, ms = 6000, hint = '', check = []) {
     if (S.settings.check === 'whisper') return whisperHear(code, ms, hint, check);
     return new Promise((res, rej) => {
-      if (!Recognition) return rej(new Error('no speech recognition in this browser'));
+      if (!Recognition) return rej(new Error(t('ui.noRecognition')));
       const r = new Recognition();
       r.lang = code; r.interimResults = false; r.maxAlternatives = 5; r.continuous = false;
       let done = false;
       const finish = (v, err) => { if (done) return; done = true; try { r.stop(); } catch (e) {} err ? rej(err) : res(v); };
       r.onresult = (e) => finish(Array.from(e.results[0]).map((a) => a.transcript.trim()));
-      r.onerror = (e) => finish(null, new Error(e.error === 'not-allowed' ? 'microphone blocked' : e.error === 'network' ? 'speech recognition needs the internet' : e.error));
+      r.onerror = (e) => finish(null, new Error(e.error === 'not-allowed' ? t('ui.micBlocked') : e.error === 'network' ? t('ui.recognitionOffline') : e.error));
       r.onend = () => finish([]);
       r.start();
       setTimeout(() => finish([]), ms);
@@ -311,9 +311,9 @@ const LD = (() => {
   let whisperMod = null;
   function whisperLoad() {
     if (!whisperMod) {
-      toast('Loading the offline recognizer… the first time takes a little while.', 20000);
-      whisperMod = import('./whisper.js').then(async (m) => { await m.load(); toast('Offline recognizer ready.', 2500); return m; });
-      whisperMod.catch((e) => { whisperMod = null; toast(`The offline recognizer couldn't start: ${e.message}`, 12000); });
+      toast(t('ui.whisperLoading'), 20000);
+      whisperMod = import('./whisper.js').then(async (m) => { await m.load(); toast(t('ui.whisperReady'), 2500); return m; });
+      whisperMod.catch((e) => { whisperMod = null; toast(t('ui.whisperFailed', { error: e.message }), 12000); });
     }
     return whisperMod;
   }
@@ -403,13 +403,13 @@ const LD = (() => {
   async function exportLog() {
     let all = [];
     try { all = await logTx('readonly', (st) => st.getAll()); } catch (err) {}
-    if (!all.length) return toast('The practice log is empty: turn it on, practise speaking, then save it.', 6000);
+    if (!all.length) return toast(t('ui.logEmpty'), 6000);
     for (const e of all) if (e.wav) e.wav = await blobB64(e.wav);
     const blob = new Blob([JSON.stringify({ v: 1, app: 'LanguageDesk', entries: all })], { type: 'application/json' });
     h('a', { href: URL.createObjectURL(blob), download: `languagedesk-practice-log-${today()}.json` }).click();
-    toast(`Saved ${all.length} attempts to your Downloads folder.`, 6000);
+    toast(t('ui.logSaved', { n: all.length }), 6000);
   }
-  async function clearLog() { try { await logTx('readwrite', (st) => st.clear()); toast('Practice log cleared.', 3000); } catch (err) {} }
+  async function clearLog() { try { await logTx('readwrite', (st) => st.clear()); toast(t('ui.logCleared'), 3000); } catch (err) {} }
 
   // ---------- pitch tracking (for Mandarin tones): YIN on the microphone, offline ----------
   let micStream = null, audioCtx = null;
@@ -510,7 +510,7 @@ const LD = (() => {
       stage: h('section', { class: 'stage' }),
       left: h('aside', { class: 'panel left' }), right: h('aside', { class: 'panel right' }),
     };
-    const gear = h('button', { class: 'ghost', title: 'Settings', onclick: () => settingsDialog() }, '⚙');
+    const gear = h('button', { class: 'ghost gear', title: t('ui.settings'), onclick: () => settingsDialog() }, '⚙');
     document.body.append(
       h('header', { class: 'top panel' }, ui.title, ui.streak, ui.goal, ui.dueBox, ui.lvl, h('div', { class: 'grow' }), ui.clock, gear),
       h('main', {}, ui.left, h('div', { class: 'center panel' }, tabs, ui.stage), ui.right),
@@ -544,11 +544,11 @@ const LD = (() => {
   function hud({ due, levelText, levelPct }) {
     const r = dayRec(), goal = S.settings.goal, pct = Math.min(1, r.answers / goal);
     const st = streak() + (goalMet(today()) ? 0 : 0);
-    ui.streak.innerHTML = `<b>${st}</b><span>day${st === 1 ? '' : 's'} streak</span>`;
+    ui.streak.innerHTML = `<b>${st}</b><span>${t(st === 1 ? 'ui.streak.one' : 'ui.streak')}</span>`;
     ui.goal.innerHTML = `<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" class="track"/><circle cx="22" cy="22" r="18" class="fill" style="stroke-dasharray:${(pct * 113.1).toFixed(1)} 113.1"/></svg><span><b>${r.answers}</b>/${goal}</span>`;
     ui.goal.classList.toggle('met', pct >= 1);
-    ui.goal.title = `Today: ${r.answers} answers, ${Math.round(r.secs / 60)} min`;
-    ui.dueBox.innerHTML = `<b>${due}</b><span>due</span>`;
+    ui.goal.title = t('ui.goalTitle', { n: r.answers, min: Math.round(r.secs / 60) });
+    ui.dueBox.innerHTML = `<b>${due}</b><span>${t('ui.due')}</span>`;
     ui.lvl.innerHTML = `<b>${levelText}</b><span><i style="width:${Math.round(levelPct * 100)}%"></i></span>`;
   }
 
@@ -583,7 +583,7 @@ const LD = (() => {
     return new Promise((res) => {
       const t0 = performance.now();
       const input = h('input', { class: 'answer', placeholder, autocomplete: 'off', spellcheck: 'false', lang: l || null });
-      const row = h('div', { class: 'typerow' }, input, h('button', { class: 'primary', onclick: () => submit() }, 'Check ⏎'));
+      const row = h('div', { class: 'typerow' }, input, h('button', { class: 'primary', onclick: () => submit() }, t('ui.check')));
       const ex = extras.length ? h('div', { class: 'extras' }, extras.map((x) => h('button', { tabindex: -1, onclick: () => { insert(x); } }, x))) : null;
       container.append(row, ex);
       setTimeout(() => input.focus(), 30);
@@ -610,8 +610,8 @@ const LD = (() => {
       const chosen = [];
       const chips = order.map((i) => h('button', { class: 'chip', onclick: () => move(i) }, pieces[i]));
       bank.append(...chips);
-      const check = h('button', { class: 'primary', disabled: true, onclick: () => done() }, 'Check ⏎');
-      container.append(answer, bank, h('div', { class: 'row end' }, h('button', { class: 'ghost', onclick: () => { while (chosen.length) move(chosen[chosen.length - 1]); } }, 'Clear'), check));
+      const check = h('button', { class: 'primary', disabled: true, onclick: () => done() }, t('ui.check'));
+      container.append(answer, bank, h('div', { class: 'row end' }, h('button', { class: 'ghost', onclick: () => { while (chosen.length) move(chosen[chosen.length - 1]); } }, t('ui.clear')), check));
       function move(i) {
         const chip = chips[order.indexOf(i)];
         const at = chosen.indexOf(i);
@@ -632,7 +632,7 @@ const LD = (() => {
     });
   }
   // Continue button (Enter / Space / click); resolves when pressed or after `auto` ms
-  function next(container, { auto = 0, label = 'Continue' } = {}) {
+  function next(container, { auto = 0, label = t('continue') } = {}) {
     return new Promise((res) => {
       let over = false;
       const b = h('button', { class: 'primary next', onclick: () => go() }, `${label} ⏎`);
@@ -644,7 +644,7 @@ const LD = (() => {
     });
   }
   // Self-rating for things the desk can't check (writing on paper, understanding a sentence)
-  function rate(container, labels = ['Missed it', 'Hard', 'Got it', 'Easy']) {
+  function rate(container, labels = [t('ui.rate1'), t('ui.rate2'), t('ui.rate3'), t('ui.rate4')]) {
     return new Promise((res) => {
       const row = h('div', { class: 'rates' }, labels.map((l, i) => h('button', { class: `rate r${i + 1}`, onclick: () => go(i + 1) }, h('kbd', {}, i + 1), l)));
       container.append(row);
@@ -659,8 +659,8 @@ const LD = (() => {
   // Resolves { ok, partial, grade, ms } or null if the microphone can't be used.
   function selfCheck(c, text, { rate: sp = 1, reveal = null, maxMs = 8000 } = {}) {
     if (!canSpeak()) return Promise.resolve(null);
-    const status = h('div', { class: 'sub' }, 'Press ● Record (Space), say it, then press again.');
-    const rec = h('button', { class: 'primary' }, '● Record');
+    const status = h('div', { class: 'sub' }, t('ui.recordHow'));
+    const rec = h('button', { class: 'primary' }, t('ui.record'));
     const row = h('div', { class: 'row end' }, rec);
     c.append(row, status);
     const t0 = performance.now();
@@ -671,20 +671,20 @@ const LD = (() => {
       const stop = () => { clearTimeout(timer); if (recorder && recorder.state === 'recording') recorder.stop(); };
       const start = async () => {
         let m;
-        try { m = await mic(); } catch (e) { status.textContent = 'The microphone isn’t available, so this one is skipped.'; keys(null); return done(null); }
+        try { m = await mic(); } catch (e) { status.textContent = t('ui.micSkipped'); keys(null); return done(null); }
         chunks = [];
         recorder = new MediaRecorder(m.stream);
         recorder.ondataavailable = (e) => chunks.push(e.data);
         recorder.onstop = async () => {
           if (mine) URL.revokeObjectURL(mine);
           mine = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
-          rec.textContent = '● Again'; rec.className = '';
+          rec.textContent = t('ui.recordAgain'); rec.className = '';
           if (reveal && !revealed) { revealed = true; const node = reveal(); if (node) c.insertBefore(node, row); }
           if (!row.querySelector('.cmp')) {
-            row.prepend(h('button', { class: 'cmp', onclick: () => say(text, { rate: sp, force: true }) }, '▶ Native'),
-              h('button', { class: 'cmp', onclick: playMine }, '▶ Me'), h('button', { class: 'cmp', onclick: both }, '▶ Both'));
-            status.textContent = 'Does yours sound like the native voice? Listen to both, then be honest:';
-            rate(c, ['Not yet', 'Close', 'Same', 'Spot on']).then((g) => {
+            row.prepend(h('button', { class: 'cmp', onclick: () => say(text, { rate: sp, force: true }) }, t('ui.playNative')),
+              h('button', { class: 'cmp', onclick: playMine }, t('ui.playMine')), h('button', { class: 'cmp', onclick: both }, t('ui.playBoth')));
+            status.textContent = t('ui.compareHow');
+            rate(c, [t('ui.same1'), t('ui.same2'), t('ui.same3'), t('ui.same4')]).then((g) => {
               stop(); row.querySelectorAll('button').forEach((b) => (b.disabled = true));
               done({ ok: g >= 3, partial: g === 2, grade: g, ms: performance.now() - t0 });
             });
@@ -695,8 +695,8 @@ const LD = (() => {
           await both();
         };
         recorder.start();
-        rec.textContent = '■ Stop'; rec.className = 'primary';
-        status.textContent = 'Recording… press ■ Stop (Space) when you’ve said it.';
+        rec.textContent = t('ui.stop'); rec.className = 'primary';
+        status.textContent = t('ui.recording');
         timer = setTimeout(stop, maxMs);
       };
       rec.onclick = () => (recorder && recorder.state === 'recording' ? stop() : start());
@@ -704,7 +704,7 @@ const LD = (() => {
     });
   }
   function speakBtn(text, opts = {}) {
-    return h('button', { class: 'ghost speak', title: 'Hear it (R)', onclick: (e) => { e.stopPropagation(); say(text, { ...opts, force: true }); } }, '🔊');
+    return h('button', { class: 'ghost speak', title: t('ui.hearIt'), onclick: (e) => { e.stopPropagation(); say(text, { ...opts, force: true }); } }, '🔊');
   }
   // Grade from a result: wrong = 1, right but slow or with a hint = 2, right = 3, quick and sure = 4
   function gradeOf(r, { fast = 2500, slow = 12000 } = {}) {
@@ -718,11 +718,11 @@ const LD = (() => {
     const box = h('div', { class: 'heat' });
     const end = new Date(today() + 'T12:00:00');
     const start = new Date(end.getTime() - ((weeks - 1) * 7 + end.getDay()) * DAY);
-    for (let t = start.getTime(); t <= end.getTime(); t += DAY) {
-      const d = today(t + DAY_START_HOUR * 3600e3), r = S.days[d];
+    for (let ms = start.getTime(); ms <= end.getTime(); ms += DAY) {
+      const d = today(ms + DAY_START_HOUR * 3600e3), r = S.days[d];
       const n = r ? r.answers : 0;
       const lvl = n === 0 ? 0 : n < S.settings.goal / 2 ? 1 : n < S.settings.goal ? 2 : n < S.settings.goal * 2 ? 3 : 4;
-      box.append(h('i', { class: `h${lvl}`, title: `${d}: ${n} answers${r ? `, ${Math.round(r.secs / 60)} min` : ''}` }));
+      box.append(h('i', { class: `h${lvl}`, title: t(r ? 'ui.dayTitle' : 'ui.dayTitleNone', { day: d, n, min: r ? Math.round(r.secs / 60) : 0 }) }));
     }
     return box;
   }
@@ -736,30 +736,30 @@ const LD = (() => {
     const st = S.settings;
     const vs = voices(speechCode);
     const d = h('dialog', { class: 'settings' },
-      h('h2', {}, 'Settings'),
-      h('label', {}, 'Daily goal (answers)', h('input', { type: 'number', min: 5, max: 300, value: st.goal, onchange: (e) => (st.goal = +e.target.value || 30) })),
-      h('label', {}, 'New items per day', h('input', { type: 'number', min: 0, max: 40, value: st.newPerDay, onchange: (e) => (st.newPerDay = +e.target.value) })),
-      h('label', {}, 'Sound', h('input', { type: 'checkbox', checked: st.sound, onchange: (e) => (st.sound = e.target.checked) })),
-      h('label', {}, 'Speaking practice (microphone)', h('input', { type: 'checkbox', checked: st.mic, onchange: (e) => (st.mic = e.target.checked) })),
-      h('label', {}, 'Checking your speaking', h('select', { onchange: (e) => { st.check = e.target.value; if (st.check === 'whisper') whisperLoad(); } },
-        h('option', { value: 'self', selected: st.check !== 'cloud' && st.check !== 'whisper' }, 'By ear: record and compare (on this PC)'),
-        hasWhisper ? h('option', { value: 'whisper', selected: st.check === 'whisper' }, 'Automatic: offline, on this PC') : '',
-        h('option', { value: 'cloud', selected: st.check === 'cloud' }, 'Automatic: Microsoft online (sends your voice)'))),
-      h('label', {}, 'Wallpaper visibility', h('input', { type: 'range', min: 0.15, max: 0.8, step: 0.05, value: 0.95 - st.glass,
+      h('h2', {}, t('ui.settings')),
+      h('label', {}, t('ui.set.goal'), h('input', { type: 'number', min: 5, max: 300, value: st.goal, onchange: (e) => (st.goal = +e.target.value || 30) })),
+      h('label', {}, t('ui.set.newPerDay'), h('input', { type: 'number', min: 0, max: 40, value: st.newPerDay, onchange: (e) => (st.newPerDay = +e.target.value) })),
+      h('label', {}, t('ui.set.sound'), h('input', { type: 'checkbox', checked: st.sound, onchange: (e) => (st.sound = e.target.checked) })),
+      h('label', {}, t('ui.set.mic'), h('input', { type: 'checkbox', checked: st.mic, onchange: (e) => (st.mic = e.target.checked) })),
+      h('label', {}, t('ui.set.check'), h('select', { onchange: (e) => { st.check = e.target.value; if (st.check === 'whisper') whisperLoad(); } },
+        h('option', { value: 'self', selected: st.check !== 'cloud' && st.check !== 'whisper' }, t('ui.set.checkSelf')),
+        hasWhisper ? h('option', { value: 'whisper', selected: st.check === 'whisper' }, t('ui.set.checkWhisper')) : '',
+        h('option', { value: 'cloud', selected: st.check === 'cloud' }, t('ui.set.checkCloud')))),
+      h('label', {}, t('ui.set.glass'), h('input', { type: 'range', min: 0.15, max: 0.8, step: 0.05, value: 0.95 - st.glass,
         oninput: (e) => { st.glass = Math.round((0.95 - +e.target.value) * 100) / 100; applyGlass(); save(); } })),
-      h('label', {}, 'Speech speed', h('input', { type: 'range', min: 0.6, max: 1.3, step: 0.05, value: st.rate, onchange: (e) => (st.rate = +e.target.value) })),
-      h('label', {}, 'Voice', h('select', { onchange: (e) => { st.voicePick = e.target.value; say(langOf(speechCode).hello, { force: true }); } },
-        vs.length ? vs.map((v) => h('option', { value: v.name, selected: v.name === (st.voicePick || vs[0].name) }, v.name.replace(/^Microsoft /, ''))) : h('option', {}, 'no voice for this language found'))),
-      h('p', { class: 'dim' }, 'The natural voices need the internet; Windows voices work offline if the language is installed (Settings → Time & language → Speech).'),
+      h('label', {}, t('ui.set.rate'), h('input', { type: 'range', min: 0.6, max: 1.3, step: 0.05, value: st.rate, onchange: (e) => (st.rate = +e.target.value) })),
+      h('label', {}, t('ui.set.voice'), h('select', { onchange: (e) => { st.voicePick = e.target.value; say(langOf(speechCode).hello, { force: true }); } },
+        vs.length ? vs.map((v) => h('option', { value: v.name, selected: v.name === (st.voicePick || vs[0].name) }, v.name.replace(/^Microsoft /, ''))) : h('option', {}, t('ui.set.noVoice')))),
+      h('p', { class: 'dim' }, t('ui.set.voiceNote')),
       h('div', { class: 'row' },
-        h('button', { onclick: () => exportProgress() }, 'Back up progress'),
-        h('label', { class: 'filebtn' }, 'Restore…', h('input', { type: 'file', accept: '.json', onchange: (e) => e.target.files[0] && importProgress(e.target.files[0]) }))),
-      h('label', {}, 'Keep a practice log', h('input', { type: 'checkbox', checked: st.log, onchange: (e) => (st.log = e.target.checked) })),
-      h('p', { class: 'dim' }, 'Keeps your last 300 speaking attempts, with the recordings, on this PC only. Save it to a file and send it if you want the checking tuned to your voice.'),
+        h('button', { onclick: () => exportProgress() }, t('ui.set.backup')),
+        h('label', { class: 'filebtn' }, t('ui.set.restore'), h('input', { type: 'file', accept: '.json', onchange: (e) => e.target.files[0] && importProgress(e.target.files[0]) }))),
+      h('label', {}, t('ui.set.log'), h('input', { type: 'checkbox', checked: st.log, onchange: (e) => (st.log = e.target.checked) })),
+      h('p', { class: 'dim' }, t('ui.set.logNote')),
       h('div', { class: 'row' },
-        h('button', { onclick: () => exportLog() }, 'Save practice log'),
-        h('button', { class: 'ghost', onclick: () => clearLog() }, 'Clear log')),
-      h('div', { class: 'row end' }, h('button', { class: 'primary', onclick: () => { save(); d.close(); d.remove(); emit('progress'); } }, 'Done')),
+        h('button', { onclick: () => exportLog() }, t('ui.set.saveLog')),
+        h('button', { class: 'ghost', onclick: () => clearLog() }, t('ui.set.clearLog'))),
+      h('div', { class: 'row end' }, h('button', { class: 'primary', onclick: () => { save(); d.close(); d.remove(); emit('progress'); } }, t('ui.done'))),
     );
     document.body.append(d);
     d.showModal();
