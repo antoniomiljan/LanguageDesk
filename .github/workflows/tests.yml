@@ -1,0 +1,31 @@
+name: Tests
+
+# tests/run.sh on every push and pull request: interface texts, the German speaking check's verdicts, saved progress,
+# the level test and a click-through of every desk, in headless Chrome on the word lists of data/data.txt.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Word data (data/data.txt)
+        run: bash data/fetch-data.sh
+
+      - name: Tests
+        env:
+          CHROME: google-chrome
+          CHROME_FLAGS: --no-sandbox
+        run: bash tests/run.sh

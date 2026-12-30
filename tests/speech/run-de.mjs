@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { judge } from './judge-de.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const kit = join(here, '../..');
@@ -27,16 +28,7 @@ const code = (s) => s.replace(/^[ \t]*\/\/.*\n/gm, '');
 const whisperVersion = md5(code(readFileSync(join(stage, 'app/whisper.js'), 'utf8')) + code(readFileSync(join(stage, 'app/core.js'), 'utf8')).match(/function hear[\s\S]{0,4000}/)[0]);
 
 // ---------- judging: the desk's block, with its data ----------
-let D; globalThis.LD = { data: (d) => (D = d) };
-new Function(readFileSync(join(stage, 'app/de/data.js'), 'utf8'))();
-const deskSrc = readFileSync(join(stage, 'app/de/desk.js'), 'utf8');
-// the profile's ART and fold, and the shared desk's norm and lev (alpha.js)
-const alphaSrc = readFileSync(join(stage, 'app/alpha.js'), 'utf8');
-const grab = (src, re) => src.match(re)[0];
-const helpers = [grab(deskSrc, /  const ART = .*\n/), grab(alphaSrc, /  const norm = .*\n/), grab(deskSrc, /  const fold = .*\n/), grab(alphaSrc, /  function lev\(a, b\) \{[\s\S]*?\n  \}\n/)].join('');
-const block = deskSrc.split('// SOUND-MATCH-START')[1].split('// SOUND-MATCH-END')[0];
-const J = new Function('W', 'FORMS', `${helpers}${block}; return { heardWord, closeWord, otherWord, shadowScore, wordChecks, wordRivals, fitsWord, klang, FIT, CLOSE, SENT };`)(D.words, D.forms);
-const byWord = new Map(D.words.map((w) => [w.w, w]));
+const { D, J, byWord, verdict } = judge(join(stage, 'app'));
 
 // ---------- cases: each recording as said, and checked against something else ----------
 let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -139,17 +131,12 @@ for (const c of cases) {
   let alts, fit, ok, detail = '', how = '';
   try { alts = await hear(audio, hint, chk.texts); } catch (e) { alts = []; detail = 'ERROR ' + e.message.split('\n')[0]; }
   if (alts && !Array.isArray(alts)) ({ alts, fit } = alts);
+  const v = verdict({ sentence: c.sentence, target: c.target, alts, fit, own: chk.own });
+  ok = v.ok; how = v.how || '';
   if (c.sentence) {
-    const best = alts.map((a) => J.shadowScore(a, c.target)).sort((x, y) => (y.ok - x.ok) || y.score - x.score)[0];
-    ok = alts.length > 0 && best.ok;
+    const best = v.best;
     detail ||= `${Math.round(100 * (best?.score || 0))}% missing: ${best ? best.parts.filter((p) => !p.hit).map((p) => p.tok).join(' ') : ''}`;
   } else {
-    const targets = [c.target];
-    if (alts.some((a) => J.heardWord(a, targets))) how = 'text';
-    else if (alts.length && J.otherWord(alts[0], targets)) how = '';
-    else if (alts.some((a) => J.closeWord(a, targets))) how = 'close';
-    else if (J.fitsWord(fit, chk.own, alts[0] || '', c.target)) how = 'fit';
-    ok = !!how;
     if (fit) { const me = Math.max(...fit.scores.slice(0, chk.own)), rv = Math.max(-99, ...fit.scores.slice(chk.own));
       detail = `vs heard ${(me - fit.free).toFixed(1)} vs rival ${(me - rv).toFixed(1)}`; }
   }

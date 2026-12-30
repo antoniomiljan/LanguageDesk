@@ -68,10 +68,11 @@ off), and Microsoft's online speech recognition, but only if you switch to it in
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org). The application is pending; until it's approved, the programs are
-unsigned. Only `LanguageDesk.exe`, `LanguageDesk.dll` and `Setup.exe`, built from this repository by
-[GitHub Actions](.github/workflows/release.yml), are signed, and each release's signing is approved by hand.
+The programs are not code-signed yet, so Windows warns before running them (see [Install](#install)). Signing is
+planned through [SignPath Foundation](https://signpath.org)'s free signing for open-source projects, which takes
+projects once they are more widely known. When it's in place, only `LanguageDesk.exe`, `LanguageDesk.dll` and
+`Setup.exe`, built from this repository by [GitHub Actions](.github/workflows/release.yml), will be signed, and
+each release's signing will be approved by hand.
 
 - Committers and reviewers: [antoniomiljan](https://github.com/antoniomiljan)
 - Approvers: [antoniomiljan](https://github.com/antoniomiljan)
@@ -94,7 +95,7 @@ OS, so a Linux or macOS machine works as well as Windows (with bash, zip and Pyt
 | `LanguageDesk/` | the installed folder as it ships: `app/` holds the desks, one folder per language |
 | `data/` | the word data: the scripts that build each language's `data.js` from its sources, and fetch them |
 | `build/` | building, packaging and releasing |
-| `tests/` | tests of the desks (`progress.mjs`, `placement.mjs`) and of the speaking check on real recordings (`speech/`) |
+| `tests/` | the tests (`run.sh` runs them all), and the speaking check's test rig on real recordings (`speech/`) |
 
 ```bash
 bash data/fetch-data.sh         # the word data and speech model, which aren't in git (see data/data.txt)
@@ -110,6 +111,11 @@ bash data/build-data.sh         # makes LanguageDesk/app/*/data.js from them, th
 ```
 
 `bash data/fetch-sources.sh --latest` gets today's versions from each project instead, to update the word lists.
+
+`bash tests/run.sh` runs the tests in headless Chromium or Chrome (Node 22 or newer): every interface text is in
+the text table, the German speaking check judges what Whisper heard on real recordings as before, saved progress
+and old backups load, the level test places a learner at the expected level, and a click through each desk shows no
+errors. They take about five minutes, and run on every push ([tests.yml](.github/workflows/tests.yml)).
 
 To make a release: set the version in `src/Directory.Build.props`, rename `## Unreleased` in
 [CHANGELOG.md](CHANGELOG.md) to that version, and push a tag `v<version>`. GitHub Actions then builds a draft release
