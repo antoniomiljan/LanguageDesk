@@ -1,7 +1,6 @@
 // Offline speech recognition: Whisper (base, multilingual) running on this PC through ONNX Runtime (WebAssembly).
-// Nothing is sent anywhere: the model files are read from the desk's own folder (LanguageDesk serves it to the page
-// at https://languagedesk.example/, which never leaves the PC; a file:// page needs Edge's
-// --allow-file-access-from-files).
+// Nothing leaves the machine: the model files are read from the install folder, which LanguageDesk.exe serves at
+// https://languagedesk.example/ (from file://, Chromium needs --allow-file-access-from-files).
 import { pipeline, env, Tensor } from './vendor/whisper/transformers.min.js';
 
 const base = new URL('./', import.meta.url).href;

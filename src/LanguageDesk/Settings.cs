@@ -2,8 +2,8 @@ using System.Text;
 
 namespace LanguageDesk;
 
-// Where things live. The program folder holds only what Setup installs; everything the person makes (settings,
-// progress, background pictures) is in %LOCALAPPDATA%\LanguageDesk, so updating or reinstalling never touches it.
+// Paths. The program folder holds only what Setup installs; user data (settings, progress, background pictures)
+// lives in %LOCALAPPDATA%\LanguageDesk so that updates and reinstalls never touch it.
 static class Paths
 {
     public static readonly string App = AppContext.BaseDirectory.TrimEnd('\\');
@@ -35,8 +35,8 @@ static class Log
     public static void Error(string what, Exception e) => Write($"{what}: {e.GetType().Name}: {e.Message}");
 }
 
-// settings.ini, [desk] section. Windows' own ini functions, so files written by the AutoHotkey version read the same;
-// a new file starts with a UTF-16 mark, which makes Windows keep any language's characters in it.
+// settings.ini, [desk] section, via the Win32 profile API for compatibility with files written by the AutoHotkey
+// version. New files are created with a UTF-16 BOM so the API preserves non-ASCII values.
 class Settings
 {
     readonly string file;
@@ -47,7 +47,7 @@ class Settings
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             var old = Path.Combine(Paths.App, "settings.ini");       // where the AutoHotkey version kept it
-            var defaults = Path.Combine(Paths.App, "defaults.ini");  // a personal build's starting settings
+            var defaults = Path.Combine(Paths.App, "defaults.ini");  // optional initial settings for unzipped copies
             if (File.Exists(old))
                 File.Copy(old, file);
             else if (File.Exists(defaults))

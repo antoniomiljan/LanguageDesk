@@ -1,4 +1,4 @@
-/* Shared look of the alphabet desks (alpha.js). Each desk.css sets only its palette and gender colours. */
+/* Layout for the alphabetic desks (alpha.js); each desk.css adds only its palette and gender colours. */
 .alpha .brand b { font-family: var(--serif); font-weight: 400; font-style: italic; font-size: 34px; }
 .alpha .gm { color: var(--gm); } .alpha .gf { color: var(--gf); } .alpha .gn { color: var(--gn); } .alpha .gp { color: var(--gp); }
 .alpha .prompt { font-family: var(--serif); font-weight: 400; }

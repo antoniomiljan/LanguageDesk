@@ -1,7 +1,6 @@
-// The desk's own words, in one place so the interface can be translated: copy this file as text/<code>.js and
-// translate the right-hand side. {name} is filled in; a key ending in .one is used when the number is 1. Words in
-// the language being learned (Laute, Grammatikk, 今日汉字) stay as they are. The lessons themselves (sounds,
-// grammar, the reading tips) and the word meanings live in each language's folder.
+// Interface text, by key, kept in one table for translation. {name} is a placeholder; a key ending in .one is used
+// for a count of 1. Words in the target language (Laute, Grammatikk, 今日汉字) are not translated. Lesson content
+// and word meanings live in each language's folder.
 LD.text({
   'continue': 'Continue',
   'levels.dontKnow': 'don’t know it',

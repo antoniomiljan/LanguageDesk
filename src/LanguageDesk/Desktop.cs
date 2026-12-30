@@ -27,7 +27,7 @@ record Pack(string Key, string Label, string Lang, string Page, string Voice, in
             string Val(string k) => v.TryGetValue(k, out var s) ? s : "";
             if (Val("key") == "" || !File.Exists(Path.Combine(app, Val("page"))))
                 continue;
-            // a pack's own wallpaper is optional (only the personal builds have them)
+            // optional; public packs ship without one
             var wall = Path.Combine(Paths.App, "wallpapers", Val("key") + ".jpg");
             var thumb = Path.Combine(Paths.App, "wallpapers", Val("key") + "-thumb.jpg");
             list.Add(new Pack(Val("key"), Val("label"), Val("lang"), Val("page"), Val("voice"),
@@ -92,20 +92,20 @@ static class Desktop
                 return w;
         }
         catch { }
-        // while Explorer is (re)starting it answers nothing; the one Windows saved is right on one screen and close on several
+        // Explorer doesn't answer while (re)starting; the saved value is exact on one monitor and close on several
         return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Control Panel\Desktop", "WallPaper", "") as string ?? "";
     }
 
-    // "" shows the person's background colour (Windows' "solid colour")
+    // "" shows the background colour (Windows' "solid colour")
     public static void SetWallpaper(Monitor m, string path)
     {
         try { Wallpaper().SetWallpaper(m.Id, path); }
         catch (Exception e) { Log.Error("set wallpaper", e); }
     }
 
-    // The window holding the desktop icons: Progman, or a WorkerW if a wallpaper tool has split the desktop.
-    // The desk is put inside it, over the icons: every window and the taskbar stay above it, it has no taskbar
-    // button, and Show desktop (Win+D) leaves it alone.
+    // The window hosting the desktop icons: Progman, or a WorkerW if a wallpaper tool has split the desktop. A desk
+    // parented here sits above the icons and below every window and the taskbar, has no taskbar button, and survives
+    // Show desktop (Win+D).
     public static IntPtr Layer()
     {
         var progman = Native.FindWindow("Progman", null);

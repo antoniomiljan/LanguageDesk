@@ -4,12 +4,10 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace LanguageDesk;
 
-// One desk: a borderless window filling its monitor, with the desk page in WebView2 (Edge's engine, part of Windows),
-// placed inside the desktop layer so every window stays above it.
+// A desk: a borderless window covering one monitor, parented to the desktop layer, hosting the page in WebView2.
 //
-// The page is served from the install folder at https://languagedesk.example/ (a name that can never be a real
-// site; LanguageDesk answers it from the folder without any network), so the page can read its own files, and the
-// person's background pictures at https://background.languagedesk.example/.
+// The install folder is served at https://languagedesk.example/ (.example is reserved, so it can never resolve) and
+// the user's background pictures at https://background.languagedesk.example/; neither touches the network.
 sealed class DeskForm : Form
 {
     public const string Host = "languagedesk.example", BackgroundHost = "background.languagedesk.example";
@@ -19,11 +17,11 @@ sealed class DeskForm : Form
     static Task<CoreWebView2Environment>? environment;
     public static Task<CoreWebView2Environment> Environment()
     {
-        // a failure isn't kept: after installing WebView2 the next desk tries again
+        // failures aren't cached, so the next desk retries after WebView2 is installed
         if (environment is { IsFaulted: true } or { IsCanceled: true })
             environment = null;
-        // webview2_folder (testing only): a runtime folder to use instead of the installed one; an empty one acts
-        // like a PC without WebView2
+        // webview2_folder (testing): a fixed-version runtime to use instead of the installed one; an empty folder
+        // simulates a machine without WebView2
         var folder = App.Settings.Get("webview2_folder");
         return environment ??= CoreWebView2Environment.CreateAsync(folder == "" ? null : folder, Paths.WebView,
             new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
@@ -46,8 +44,8 @@ sealed class DeskForm : Form
     public uint Dpi { get; private set; }
     public bool Ready { get; private set; }
 
-    // WebView2 takes the keyboard while it starts and loads the page; unless the person chose this desk just now
-    // (App gives it the focus then), it goes back to the window they were in
+    // WebView2 grabs keyboard focus while it starts and loads; unless the user just chose this desk (KeepFocus), focus
+    // is returned to the previous window
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool KeepFocus { get; set; }
     readonly IntPtr before = Native.GetForegroundWindow();
@@ -76,8 +74,8 @@ sealed class DeskForm : Form
     }
 
     // not in Alt+Tab
-    // opening never takes the keyboard: the person may be typing elsewhere (after an update, Explorer restarting,
-    // a scaling change); a desk they choose gets it through TakeFocus
+    // never activate on show: reopening (after an update, an Explorer restart, a DPI change) must not steal focus;
+    // a desk the user chooses gets it through TakeFocus
     protected override bool ShowWithoutActivation => true;
 
     protected override CreateParams CreateParams
@@ -115,7 +113,7 @@ sealed class DeskForm : Form
         s.AreDevToolsEnabled = dev;
         s.IsPasswordAutosaveEnabled = false;
         s.IsGeneralAutofillEnabled = false;
-        // the speaking check records here, on this PC; nothing else may ask
+        // microphone only; every other permission is denied
         core.PermissionRequested += (_, a) =>
         {
             if (a.PermissionKind == CoreWebView2PermissionKind.Microphone && a.Uri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase))
@@ -124,8 +122,7 @@ sealed class DeskForm : Form
                 a.SavesInProfile = true;
             }
         };
-        // the browser's own menu (Back, Refresh, Save as, Print, Import passwords) has no place on a desk; text boxes
-        // keep only its editing items
+        // strip the browser context menu (Back, Refresh, Save as, Print, …); text fields keep the editing items
         core.ContextMenuRequested += (_, a) =>
         {
             if (dev)
@@ -144,7 +141,7 @@ sealed class DeskForm : Form
                     items.RemoveAt(i);
             a.Handled = items.Count == 0;
         };
-        // links out of the desk ("Beyond the desk") open in the person's own browser
+        // external links open in the default browser
         core.NewWindowRequested += (_, a) => { a.Handled = true; OpenOutside(a.Uri); };
         core.NavigationStarting += (_, a) =>
         {
@@ -166,7 +163,7 @@ sealed class DeskForm : Form
         {
             Ready = true;
             GiveFocusBack();
-            BeginInvoke(async () => { await Task.Delay(500); if (Alive) GiveFocusBack(); });     // and if it grabs it once more
+            BeginInvoke(async () => { await Task.Delay(500); if (Alive) GiveFocusBack(); });     // WebView2 may grab it again
         };
         core.Navigate(url);
     }
@@ -207,8 +204,8 @@ sealed class DeskForm : Form
             try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); } catch { }
     }
 
-    // Keyboard focus for a desk the person just switched to, so its keys work without clicking it first. Windows
-    // already counts it as the active window, but it only takes keys once told so, as a click does.
+    // Gives keyboard focus to a desk the user just switched to. Windows already treats it as active, but WebView2
+    // takes keys only after an explicit focus move, as a click would do.
     public void TakeFocus()
     {
         if (!IsHandleCreated)

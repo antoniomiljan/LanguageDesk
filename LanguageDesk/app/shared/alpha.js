@@ -1,12 +1,11 @@
-// The desk for languages written with an alphabet (German, Norwegian, and the next ones). The method, beginner
-// to fluent:
+// The common desk for alphabetic languages (German, Norwegian). The method, beginner to fluent:
 //  1. Sounds: the letters and vowels that aren't English, heard, told apart (minimal pairs) and said.
 //  2. Words by real frequency, 8,000 lemmas from A1 to C1, nouns with their article. English look-alikes are
 //     flagged and a few extra come each day. Each word has skills scheduled with FSRS: listen, recall, speak, forms.
 //  3. The language's own grammar, drilled by generating forms and rebuilding real sentences.
 //  4. Graded input: reading, listening, dictation and shadowing with sentences built from words already met.
-// A learner can start above A1: the words of the levels below count as known, a few are spot-checked each day, and
-// the ones they miss are taught like new words (levels.js).
+// A learner can start above A1: words of lower levels count as known, a few are spot-checked each day, and misses
+// are taught as new words (levels.js).
 //
 // A language is a profile, its folder's desk.js: LD.alphaDesk(P). P holds what doesn't need the word list (texts,
 // sound lessons, tips); P.setup(X) gets the word list and the desk's tools and returns the rest (articles, forms,
@@ -184,9 +183,9 @@
       await LD.next(c);
     }
 
-    // Checks one spoken answer: automatically (offline Whisper, or Microsoft's recognition if they chose it; the
-    // profile's L.listen and L.judge), else by ear (record and compare). Resolves {ok, heard?, grade?} or null if the
-    // mic can't be used.
+    // Checks one spoken answer: automatically (offline Whisper or, if selected, Microsoft's recognition, judged by the
+    // profile's L.listen and L.judge), else by ear (record and compare). Resolves {ok, heard?, grade?}, or null if the
+    // microphone is unavailable.
     function speakCheck(c, targets, { sentence = false, word = null, native = targets[0], rate = 1, reveal = null } = {}) {
       if (!LD.canListen()) return LD.selfCheck(c, native, { rate, reveal, maxMs: sentence ? 12000 : 6000 });
       const status = h('div', { class: 'sub' }), talk = h('button', { class: 'primary' }, LD.t('desk.speak'));

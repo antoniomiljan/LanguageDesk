@@ -14,7 +14,7 @@ using Microsoft.Win32;
 
 namespace LanguageDeskSetup
 {
-    // What Setup does, without its window (Program.cs runs it silently, SetupForm.cs with one)
+    // Install, update and uninstall logic, shared by the silent mode (Program.cs) and the window (SetupForm.cs)
     public class Installer
     {
         public const string AppName = "LanguageDesk";
@@ -47,14 +47,14 @@ namespace LanguageDeskSetup
         public static bool HasSpeech(string dir) => dir != null && File.Exists(Path.Combine(dir, "app", "whisper.js"));
         public static bool StartsWithWindows => Registry.CurrentUser.OpenSubKey(RunKey)?.GetValue(AppName) != null || File.Exists(OldStartupLink);
 
-        // WebView2 (Edge's engine for apps): part of Windows 11, and of Windows 10 through its updates
+        // WebView2: included in Windows 11, and in Windows 10 through Windows Update
         public static bool HasWebView2()
         {
             const string client = @"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
             foreach (var (hive, path) in new[] { (Registry.LocalMachine, @"SOFTWARE\WOW6432Node\" + client), (Registry.LocalMachine, @"SOFTWARE\" + client), (Registry.CurrentUser, @"Software\" + client) })
                 if (hive.OpenSubKey(path)?.GetValue("pv") is string v && v != "" && v != "0.0.0.0")
                     return true;
-            // the runtime itself, for when its registration is missing (WebView2 still finds it then)
+            // the runtime folder itself, in case its registration is missing (WebView2 still loads it)
             foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) })
             {
                 var app = Path.Combine(root, "Microsoft", "EdgeWebView", "Application");
@@ -139,7 +139,7 @@ namespace LanguageDeskSetup
         // ---------- install or update ----------
         public async Task Install(string dir, ICollection<string> packs, bool speech, bool startup)
         {
-            WasRunning = DeskWasOpen = LeftRunning = false;     // a second try in the same window, after a failed one that had started it again
+            WasRunning = DeskWasOpen = LeftRunning = false;     // reset for a retry from the same window
             var parts = new List<Part> { Manifest.Core, Manifest.Runtime };
             parts.AddRange(Manifest.Packs.Where(p => packs.Contains(p.Code)));
             if (speech && Manifest.Speech != null)
@@ -172,7 +172,7 @@ namespace LanguageDeskSetup
 
                 Progress("Installing…", 0.92);
                 var dropped = state.Parts.Where(o => !parts.Any(p => p.Code == o.Code) && o.Code != "setup").ToList();
-                // with no files to unpack or delete, only Setup.exe, the shortcut and the registry change: it can keep running
+                // nothing to unpack or delete (only Setup.exe, the shortcut, the registry): LanguageDesk can keep running
                 if (todo.Count > 0 || dropped.Count > 0 || legacy)
                 {
                     WasRunning = QuitRunning(dir);
@@ -193,8 +193,8 @@ namespace LanguageDeskSetup
                     }
                     state.Parts.Add(new InstalledPart { Code = p.Code, Sha256 = p.Sha256, Files = files });
                 }
-                // parts that were unticked; a file another part also has stays (until 0.3.9 the Chinese and Japanese
-                // packs both had hanzi-writer.min.js)
+                // deselected parts; files another part also lists are kept (install.json from 0.3.8 and earlier lists
+                // hanzi-writer.min.js under both zh and ja)
                 foreach (var old in dropped)
                 {
                     state.Parts.Remove(old);
@@ -217,8 +217,8 @@ namespace LanguageDeskSetup
             }
         }
 
-        // What this install changes, said in one sentence for Setup's window: an update that only adds a language
-        // shouldn't read as a new version, and one that finds everything current should say so
+        // One-sentence summary for the window: adding a language isn't reported as a new version, and a no-op update
+        // says everything is current
         public string Summary { get; private set; }
 
         string Describe(InstallState state, bool legacy, List<Part> parts, List<Part> todo)
@@ -248,7 +248,7 @@ namespace LanguageDeskSetup
 
         static string DisplayName(string code) => code == "core" ? "LanguageDesk" : code == "runtime" ? "the .NET runtime" : code == "speech" ? "the speaking check" : code;
 
-        // Each release zip holds a LanguageDesk\ folder; what's in it goes into the install folder
+        // each release zip has a top-level LanguageDesk\ folder whose contents go into the install folder
         static List<string> Unpack(string zip, string dir)
         {
             var files = new List<string>();
@@ -285,7 +285,7 @@ namespace LanguageDeskSetup
                 try { if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d); } catch { }
         }
 
-        // An install from the AutoHotkey Setup has no install.json: its unticked packs and the old program go by name
+        // installs by the AutoHotkey Setup have no install.json, so deselected packs and old files are removed by name
         static void RemoveLegacy(string dir, ICollection<string> packs, bool speech)
         {
             foreach (var f in new[] { "LanguageDesk.ahk", "DeskCore.ahk" })
@@ -310,8 +310,8 @@ namespace LanguageDeskSetup
             }
         }
 
-        // A running LanguageDesk is asked to quit (it puts the person's wallpaper back), then made to if it hasn't;
-        // true when one was running
+        // Asks a running LanguageDesk to quit (it restores the user's wallpaper), killing it if it doesn't; returns
+        // whether one was running
         public static bool QuitRunning(string dir)
         {
             var exe = Path.Combine(dir, "LanguageDesk.exe");
@@ -411,8 +411,8 @@ namespace LanguageDeskSetup
             }
         }
 
-        // Setup.exe stays in the folder for Installed apps → Modify / Uninstall, and is updated with the rest. Windows
-        // lets a running program be renamed, not overwritten: an older one running from there moves aside first.
+        // Setup.exe is kept in the install folder for Installed apps → Modify / Uninstall and updated with the rest. A
+        // running executable can be renamed but not overwritten, so a running copy there is moved aside first.
         async Task PlaceSetup(string dir, InstallState state, string tmp)
         {
             var self = Process.GetCurrentProcess().MainModule.FileName;
@@ -446,7 +446,7 @@ namespace LanguageDeskSetup
                 try { if (File.Exists(link)) File.Delete(link); } catch { }
             using (var run = Registry.CurrentUser.OpenSubKey(RunKey, true))
                 run?.DeleteValue(AppName, false);
-            // only a folder that is LanguageDesk's is deleted
+            // delete the folder only if it is a LanguageDesk install
             if (File.Exists(Path.Combine(dir, "LanguageDesk.exe")) || File.Exists(Path.Combine(dir, "install.json")) || File.Exists(Path.Combine(dir, "LanguageDesk.ahk")))
                 try { Directory.Delete(dir, true); } catch { }
             if (!keepProgress && Directory.Exists(DataDir))
@@ -456,7 +456,7 @@ namespace LanguageDeskSetup
         }
     }
 
-    // a download problem, worded for the person running Setup
+    // a download failure, worded for the user
     public class DownloadException : Exception
     {
         public DownloadException(string message, Exception inner = null) : base(message, inner) { }

@@ -1,6 +1,6 @@
-// LanguageDesk core: progress storage, the study day, FSRS scheduling, speech out/in, pitch tracking,
-// the page frame and the answer widgets. Each language builds its method on top: zh/desk.js and ja/desk.js on
-// their own, German and Norwegian as profiles of the alphabet desk (alpha.js).
+// LanguageDesk core: progress storage, the study day, FSRS scheduling, speech synthesis and recognition, pitch
+// tracking, the page frame and the exercise widgets. zh/desk.js and ja/desk.js build on this directly; German and
+// Norwegian are profiles of shared/alpha.js.
 'use strict';
 const LD = (() => {
   const DAY = 864e5;
@@ -64,10 +64,10 @@ const LD = (() => {
     return S;
   }
 
-  // Saved progress names each word by the word itself (w:Haus:recall); the desks use its place in the word list
-  // (w:12:recall). A new word list can change the order, and progress has to stay with its word, so it's converted
-  // when the word list arrives and back on every save. Version 1 saved places: those are the places in the word lists
-  // up to 0.3.7, so they're read as they are. Progress for a word a newer list dropped is kept aside, unchanged.
+  // Stored progress is keyed by word (w:Haus:recall) so that it survives reordered word lists; in memory, desks use
+  // list positions (w:12:recall). Keys are converted when the word list loads and back on save. v1 data (0.3.7 and
+  // older) is position-keyed against the lists of that time and is read as is. Entries for words missing from the
+  // current list are carried through unchanged.
   const wordKey = (w) => (w.w != null ? w.w : `${w.s}|${w.p != null ? w.p : w.r}`);
   const PLACED = ['gaps', 'checked'], PLACED_BY_DAY = ['wod'];
   let placeOf = null, lost = {};
@@ -212,7 +212,7 @@ const LD = (() => {
   function on(ev, f) { (listeners[ev] = listeners[ev] || []).push(f); }
   function emit(ev, x) { (listeners[ev] || []).forEach((f) => f(x)); }
 
-  // ---------- speech out (Edge's natural voices when online, Windows voices otherwise) ----------
+  // ---------- speech out (installed Windows voices; Microsoft's online voices when none is installed) ----------
   let voiceList = [];
   function loadVoices() { voiceList = speechSynthesis.getVoices(); emit('voices'); }
   if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
@@ -222,7 +222,7 @@ const LD = (() => {
     return voiceList.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(want))
       .sort((a, b) => isOnline(a) - isOnline(b) || /natural/i.test(b.name) - /natural/i.test(a.name));
   }
-  // The PC's own voices come first: they always work. The online ones are only used when there is no other.
+  // Local voices first: they work offline and never fail mid-session.
   const isOnline = (v) => !!v && (v.localService === false || /online/i.test(v.name));
   let speechCode = '', speaking = Promise.resolve();
   function say(text, opts = {}) {
@@ -263,7 +263,7 @@ const LD = (() => {
     }));
   }
   let utterance = null, toastTimer = 0;
-  // per language: Whisper's language, the date line, the voice sample; the name is lang.<code> in text/en.js
+  // per language: Whisper's language, the date line, the voice sample; the display name is lang.<code> in text/en.js
   const LANGS = {
     zh: { whisper: 'chinese', hello: '你好，我们开始吧。' },
     ja: { whisper: 'japanese', hello: 'こんにちは。始めましょう。' },
@@ -281,10 +281,10 @@ const LD = (() => {
     toastTimer = setTimeout(() => t.classList.remove('on'), ms);
   }
 
-  // ---------- speech in (Edge speech recognition, online) ----------
+  // ---------- speech in ----------
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  // Automatic checking: offline Whisper (the default when this copy has it) or Microsoft's online recognition
-  // (sends their voice to Microsoft). Otherwise speaking is checked by ear: record, then compare (selfCheck).
+  // Automatic checking uses offline Whisper (the default when installed) or Microsoft's online recognition (audio
+  // is sent to Microsoft). Without either, the learner records and compares by ear (selfCheck).
   function canListen() {
     if (!S.settings.mic) return false;
     return S.settings.check === 'cloud' ? !!Recognition : S.settings.check === 'whisper' && hasWhisper;
@@ -308,7 +308,7 @@ const LD = (() => {
   }
 
   // ---------- speech in, offline: Whisper on this PC (whisper.js) ----------
-  // Records until they stop talking (or ms), then transcribes. Resolves [text], or [] if nothing was said.
+  // Records until the speaker stops (or ms elapses), then transcribes. Resolves [text], or [] if nothing was said.
   let whisperMod = null;
   function whisperLoad() {
     if (!whisperMod) {
@@ -356,8 +356,8 @@ const LD = (() => {
     return alts;
   }
 
-  // ---------- practice log (opt-in): what they were asked, what was heard, the verdict, and their recording ----------
-  // Stays in this Edge profile until they save it to a file and send it, so the checking can be tuned to their voice.
+  // ---------- practice log (opt-in): prompt, transcription, verdict and recording per attempt ----------
+  // Kept in the WebView2 profile until the learner exports it, e.g. to tune the checks to a voice.
   const LOG_MAX = 300;
   let lastClip = null, logDb = null;
   function logOpen() {
@@ -464,11 +464,10 @@ const LD = (() => {
     }
   }
   // PITCH-TRACKER-END
-  // Listens for a voice and follows its pitch, calling onFrame(pointsSoFar) as it goes. Starts counting when they
-  // start speaking (people pause after pressing Record), stops 0.6 s after they stop, after `ms` of speaking,
-  // or after 5 s without a voice. Returns [{t, hz, rms}] (hz 0 = no voice), t in ms from the first frame.
-  // Frames come from a timer, not requestAnimationFrame: same rate on any monitor, and not paused when the
-  // desk is covered. Loudness counts against the room's own noise, so quiet voices and quiet mics still work.
+  // Tracks the pitch of the voice, calling onFrame(pointsSoFar) per frame. Timing starts at voice onset (people pause
+  // after pressing Record) and stops 0.6 s after the voice ends, after `ms` of speech, or after 5 s of silence.
+  // Returns [{t, hz, rms}] (hz 0 = unvoiced), t in ms from the first frame. Frames are timer-driven rather than
+  // requestAnimationFrame so the rate is independent of the display and continues while the desk is covered.
   async function recordPitch(ms, onFrame) {
     const { stream, ctx } = await mic();
     const src = ctx.createMediaStreamSource(stream);
@@ -497,8 +496,8 @@ const LD = (() => {
   function frame({ title, native, code, theme, wallpaper, left, right, modes }) {
     speechCode = code;
     document.body.classList.add(theme);
-    // LanguageDesk passes ?wall= when the pack has no wallpaper of its own: a picture the person chose, their own
-    // wallpaper (so the desk looks see-through), or nothing (a plain background)
+    // ?wall= (from LanguageDesk.exe, for packs without their own wallpaper): a chosen picture, the user's wallpaper
+    // (making the desk appear transparent), or empty for a plain background
     const q = new URLSearchParams(location.search);
     if (q.has('wall')) wallpaper = q.get('wall');
     if (wallpaper) document.body.style.setProperty('--wall', `url("${wallpaper}")`);
@@ -520,7 +519,7 @@ const LD = (() => {
     applyGlass();
     // Fullscreen on a monitor with a taskbar: keep the panels out from under it (the gap still shows the wallpaper)
     const fit = () => {
-      // the window fills its monitor, so its own position is the monitor's corner (Edge has no screen.left/top)
+      // the window fills its monitor, so its position is the monitor's origin (Chromium has no screen.left/top)
       const full = innerHeight >= screen.height - 2, sc = screen;
       const top = full ? Math.max(0, (sc.availTop || 0) - screenY) : 0, left = full ? Math.max(0, (sc.availLeft || 0) - screenX) : 0;
       const bottom = full ? Math.max(0, sc.height - sc.availHeight - top) : 0, right = full ? Math.max(0, sc.width - sc.availWidth - left) : 0;
@@ -654,9 +653,9 @@ const LD = (() => {
       keys((e) => { const n = Number(e.key); if (n >= 1 && n <= 4) { e.preventDefault(); go(n); } });
     });
   }
-  // Record and compare: they record themselves, then hear the native voice and their own recording, and grade
-  // themselves. All on this PC; the recording is kept only until the next card.
-  // reveal(): returns the answer to show once they have recorded (for "say it in Norwegian/Chinese" cards).
+  // Record and compare: the learner records, hears the reference voice and the recording, and grades themselves.
+  // The recording is held in memory only until the next card.
+  // reveal(): the answer to show after recording (for "say it in …" cards).
   // Resolves { ok, partial, grade, ms } or null if the microphone can't be used.
   function selfCheck(c, text, { rate: sp = 1, reveal = null, maxMs = 8000 } = {}) {
     if (!canSpeak()) return Promise.resolve(null);
@@ -727,7 +726,7 @@ const LD = (() => {
     }
     return box;
   }
-  // interface text (text/en.js): t('key', { name }) fills in {name}; an unknown key shows as itself
+  // interface text (shared/text/en.js): t('key', { name }) fills in {name}; an unknown key renders as the key
   const TEXT = {};
   function text(table) { Object.assign(TEXT, table); }
   function t(key, vars = {}) { return String(TEXT[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)); }

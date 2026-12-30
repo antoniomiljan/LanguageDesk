@@ -1,4 +1,4 @@
-// German desk: a profile for the alphabet desk (alpha.js). What German adds to the method: ä ö ü and the letters
+// German desk: a profile of shared/alpha.js. What German adds to the method: ä ö ü and the letters
 // that sound different; nouns always with der / die / das; cases after prepositions and adjective endings, drilled
 // from generated phrases; the perfect with haben or sein, Präteritum, Konjunktiv II (grammar.js).
 'use strict';
@@ -118,11 +118,10 @@
         return want.length >= 3 && runs.some((r) => r === want || (want.length >= CLOSE.long && lev(r, want) <= 1));
       });
     }
-    // chosen 2026-12-28 on half the real speakers, confirmed on the other half (mictest run-de.mjs SWEEP=1)
+    // CLOSE and FIT were tuned on the "tune" speakers and confirmed on the "hold" speakers (tests/speech/run-de.mjs SWEEP=1)
     const CLOSE = { long: 7, sentence: 6 };
-    // Word cards also ask Whisper how well the word itself fits the recording (whisper.js, forced scoring), next to
-    // what it wrote and next to words one sound away (Rechnung / Richtung would not be, Hund / Hand is).
-    // The margins are tuned on real speakers (tests/speech/run-de.mjs SWEEP=1).
+    // Word cards also score the expected word against the recording (whisper.js, forced scoring), relative to the
+    // free transcription and to words one sound away (Hund / Hand are; Rechnung / Richtung are not).
     let BY_LEN = null;
     function wordRivals(w) {
       BY_LEN ??= W.reduce((m, o) => { const k = klang(o.w); (m[k.length] ??= []).push([k, o]); return m; }, {});
@@ -136,7 +135,7 @@
       const own = [...new Set([w.w, w.pos === 'noun' && ART[w.g] ? `${ART[w.g]} ${w.w}` : null].filter(Boolean))];
       return { texts: [...own, ...wordRivals(w).map((o) => o.w)], own: own.length };
     }
-    const FIT = { free: 2, rival: 0.5 };   // same sweep
+    const FIT = { free: 2, rival: 0.5 };
     const USE_FIT = true;
     // the forced score only counts when what Whisper wrote is near the word (Nähha is not near offensichtlich)
     function fitsWord(fit, own, heard = null, target = '') {

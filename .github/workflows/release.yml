@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   build:
-    # The .NET SDK builds the Windows programs on Linux too (EnableWindowsTargeting), as on the dev PC.
+    # The .NET SDK cross-compiles the Windows programs on Linux (EnableWindowsTargeting).
     # GitHub-hosted, which SignPath requires for open-source signing.
     runs-on: ubuntu-latest
     timeout-minutes: 360
@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # the SDK in global.json, so the runtime pack is the same .NET patch as on the dev PC
+      # the SDK pinned in global.json, so release builds use the same .NET patch as local builds
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json

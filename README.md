@@ -53,75 +53,75 @@ The program isn't signed yet, so you may see two warnings the first time:
   **…**, then **Keep**; in the box that opens, click the arrow on **Delete**, then **Keep anyway**.
 - **Windows** may then say "Windows protected your PC" when you run it: **More info → Run anyway**.
 
-Each release lists every file's SHA-256 in `SHA256SUMS.txt`, and Setup checks each
-download against its SHA-256 before using it.
+Each release lists the SHA-256 of every file in `SHA256SUMS.txt`, and Setup verifies each download against it.
 
 It needs Windows 10 (version 1903 or newer) or Windows 11, 64-bit, with Microsoft Edge WebView2, which both
 already include. LanguageDesk brings its own .NET runtime.
 
 ## Privacy
 
-Your progress, settings and recordings stay on your PC (`%LOCALAPPDATA%\LanguageDesk`). The speaking check runs
-offline. The only things that go online are Setup's downloads of the parts you pick, the update check, which
-reads one small file from this project's GitHub releases once a day (tray menu → **Check for updates** turns it
-off), and Microsoft's online speech recognition, but only if you switch to it in the desk's settings.
+Your progress, settings and recordings stay on your PC (`%LOCALAPPDATA%\LanguageDesk`), and the speaking check
+runs offline. LanguageDesk goes online only for:
+
+- Setup's downloads of the parts you pick, from this project's GitHub releases;
+- the update check, which reads one small file from the releases once a day (turn it off with **Check for
+  updates** in the tray menu);
+- Microsoft's online voices, used only when Windows has no voice installed for the language;
+- Microsoft's online speech recognition, used only if you select it in the desk's settings.
 
 ## Code signing policy
 
-The programs are not code-signed yet, so Windows warns before running them (see [Install](#install)). Signing is
-planned through [SignPath Foundation](https://signpath.org)'s free signing for open-source projects, which takes
-projects once they are more widely known. When it's in place, only `LanguageDesk.exe`, `LanguageDesk.dll` and
-`Setup.exe`, built from this repository by [GitHub Actions](.github/workflows/release.yml), will be signed, and
-each release's signing will be approved by hand.
+The programs are not yet code-signed, so Windows warns before running them (see [Install](#install)). Signing
+through [SignPath Foundation](https://signpath.org) is planned. Once it is in place, only `LanguageDesk.exe`,
+`LanguageDesk.dll` and `Setup.exe` will be signed, built from this repository by
+[GitHub Actions](.github/workflows/release.yml), with each release's signing approved manually.
 
 - Committers and reviewers: [antoniomiljan](https://github.com/antoniomiljan)
 - Approvers: [antoniomiljan](https://github.com/antoniomiljan)
 
 Privacy: this program will not transfer any information to other networked systems unless specifically requested
-by the user or the person installing or operating it. The requests it makes are the ones listed under
-[Privacy](#privacy): the daily update check and the downloads Setup makes (from this project's GitHub releases),
-and Microsoft's online speech recognition if you switch to it
-([Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement)).
+by the user or the person installing or operating it. The connections it makes are listed under
+[Privacy](#privacy); Microsoft's voices and speech recognition are covered by
+[Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement).
 
 ## Building from source
 
 The programs are C#: `LanguageDesk.exe` (.NET 10, WinForms + WebView2) and `Setup.exe` (.NET Framework 4.8). The
-desks themselves are HTML and JavaScript in `LanguageDesk/app/`. The .NET SDK builds the Windows programs on any
-OS, so a Linux or macOS machine works as well as Windows (with bash, zip and Python 3).
+desks are plain HTML and JavaScript in `LanguageDesk/app/`. The .NET SDK cross-compiles the Windows programs, so
+Linux and macOS work as build machines too (with bash, zip and Python 3). See
+[ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the parts fit together.
 
 | Folder | What's in it |
 |---|---|
-| `src/` | the two programs: `LanguageDesk` (the tray app that shows the desks) and `Setup` |
-| `LanguageDesk/` | the installed folder as it ships: in `app/`, a page and a folder per language, the code they share (`shared/`), outside libraries (`vendor/`) and the offline speaking check (`whisper.js`, with its model in `models/`) |
-| `docs/` | [ARCHITECTURE.md](docs/ARCHITECTURE.md): how the desks and the two programs fit together, and the rules that must hold |
-| `data/` | the word data: the scripts that build each language's `data.js` from its sources, and fetch them |
-| `build/` | building, packaging and releasing |
-| `tests/` | the tests (`run.sh` runs them all), and the speaking check's test rig on real recordings (`speech/`) |
+| `src/` | `LanguageDesk` (the tray program that shows the desks) and `Setup` |
+| `LanguageDesk/` | the install folder as shipped; `app/` holds the desks |
+| `data/` | word-list builders and their pinned sources |
+| `build/` | packaging and release scripts |
+| `tests/` | tests (`run.sh`) and the speech test rig (`speech/`) |
+| `docs/` | architecture and screenshots |
 
 ```bash
-bash data/fetch-data.sh         # the word data and speech model, which aren't in git (see data/data.txt)
-bash build/package-public.sh    # builds everything into dist/public/, as in a release
+bash data/fetch-data.sh         # word lists and speech model (not in git; pinned in data/data.txt)
+bash build/package-public.sh    # build a release into dist/public/
+bash tests/run.sh               # run the tests
 ```
 
-The word data is generated by `data/build-<language>.py` from the sources listed in
-[NOTICE.txt](build/public/NOTICE.txt). To make it yourself instead of downloading it:
+The word lists are generated by `data/build-<language>.py` from the sources listed in
+[NOTICE.txt](build/public/NOTICE.txt). To build them instead of downloading them:
 
 ```bash
-bash data/fetch-sources.sh      # the sources the release's word data was built from (see data/sources.txt)
-bash data/build-data.sh         # makes LanguageDesk/app/*/data.js from them, the same files as in the release
+bash data/fetch-sources.sh      # the pinned sources (data/sources.txt)
+bash data/build-data.sh         # LanguageDesk/app/*/data.js, identical to the release
 ```
 
-`bash data/fetch-sources.sh --latest` gets today's versions from each project instead, to update the word lists.
+`bash data/fetch-sources.sh --latest` fetches the current upstream versions instead.
 
-`bash tests/run.sh` runs the tests in headless Chromium or Chrome (Node 22 or newer): every interface text is in
-the text table, the German speaking check judges what Whisper heard on real recordings as before, saved progress
-and old backups load, the level test places a learner at the expected level, and a click through each desk shows no
-errors. They take about five minutes, and run on every push ([tests.yml](.github/workflows/tests.yml)).
+The tests need Node 22 or newer and Chromium or Chrome, and run on every push
+([tests.yml](.github/workflows/tests.yml)).
 
-To make a release: set the version in `src/Directory.Build.props`, rename `## Unreleased` in
-[CHANGELOG.md](CHANGELOG.md) to that version, and push a tag `v<version>`. GitHub Actions then builds a draft release
-with that section as its notes ([release.yml](.github/workflows/release.yml)); `bash build/release-notes.sh <version>`
-shows the notes beforehand.
+To release: set the version in `src/Directory.Build.props`, rename `## Unreleased` in
+[CHANGELOG.md](CHANGELOG.md) to it, and push the tag `v<version>`. [release.yml](.github/workflows/release.yml) builds
+a draft release with that changelog section as its notes; `bash build/release-notes.sh <version>` previews them.
 
 ## Licence
 

@@ -4,8 +4,8 @@
 //
 //   node run.mjs [tones|speech] [clean|noisy|quiet] [filter text]
 //   SET=real    use recordings of real people (fetch-real.py) instead of the Piper voices (make-audio.sh)
-//   BEFORE=1    test the desk as it was before the 2026-12-21 changes (*.before files)
-//   CASES=path  another case list (e.g. real/cases-sentences.json while the download is still going)
+//   BEFORE=1    use the local *.before snapshots of core.js, zh/desk.js and whisper.js
+//   CASES=path  another case list
 //   CURVE=1     print each pitch curve (semitones above 100 Hz)
 //
 // Pitch points are cached in cache/ (per recording, variant and core.js version), so judging changes to the
@@ -26,7 +26,7 @@ const variants = onlyVariant ? [onlyVariant] : ['clean', 'noisy', 'quiet'];
 const scratch = process.env.MICTEST_TMP || tmpdir();
 const md5 = (s) => createHash('md5').update(s).digest('hex').slice(0, 10);
 
-// The desk with the VM-only Whisper extra laid over it, like the VM's copy
+// a scratch copy of the desk, so BEFORE=1 and WHISPER= can swap files
 const stage = join(scratch, 'mictest-stage');
 rmSync(stage, { recursive: true, force: true });
 cpSync(join(kit, 'LanguageDesk'), stage, { recursive: true });
@@ -164,8 +164,8 @@ async function openBrowser(audio, page) {
 const shared = {};
 // Runs expr with `audio` as the microphone: a fresh browser per recording for the Piper set (Chromium's real
 // fake-device path), or a shared browser per page that plays the recording into its microphone (real set)
-// VM=1: the desk in the Windows VM's own Edge (debug port forwarded to 127.0.0.1:9333); the recording is played
-// into the VM's microphone, a PipeWire source (ldmic) fed by the null sink ldtest. See README.txt.
+// VM=1: the desk in LanguageDesk.exe in a Windows VM, over its WebView2 debug port (forwarded to 127.0.0.1:9333);
+// the recording is played into the null sink ldtest, which feeds the VM's microphone. See README.txt.
 async function vmPage(page) {
   const target = (await (await fetch('http://127.0.0.1:9333/json/list')).json()).find((t) => t.type === 'page');
   const ws = new WebSocket(target.webSocketDebuggerUrl.replace(':9222/', ':9333/'));
@@ -181,7 +181,7 @@ async function vmPage(page) {
   await send('Page.enable');
   await send('Page.navigate', { url: `${process.env.VM_DESK}/app/${page}?whisper=1` });
   for (let i = 0; i < 100; i++) { await sleep(200); try { if (await evaluate('typeof LD === "object" && document.readyState === "complete"')) break; } catch {} }
-  // Edge asks for the microphone on every page load of a file:// page: press Allow (VM_ALLOW = a command that clicks it)
+  // VM_ALLOW: a command that answers a microphone permission prompt, for hosts that show one
   const asked = evaluate('LD.mic().then(() => "ok", (e) => String(e))');
   await sleep(2500);
   if (process.env.VM_ALLOW) execFileSync('sh', ['-c', process.env.VM_ALLOW]);

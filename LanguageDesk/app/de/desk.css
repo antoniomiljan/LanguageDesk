@@ -1,5 +1,5 @@
 /* German desk. Gender colours: der (masculine) blue, die (feminine) rose, das (neuter) green. */
-/* palette from the wallpaper (a winter painting of the Kremlin): deep blue glass, brick-red accent, sky blue */
+/* palette: deep blue glass, brick-red accent, sky blue */
 body.de {
   --tint: 18, 30, 34; --glass2: rgba(169, 203, 230, .07); --line: rgba(169, 203, 230, .16);
   --ink: #f2f4f1; --dim: #b4bfbd;

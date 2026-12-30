@@ -425,12 +425,12 @@
     }
     return fit;
   }
-  const TONE_RANGE = 8;    // semitones, a typical speaking range, until theirs is known
+  const TONE_RANGE = 8;    // semitones, a typical speaking range, used until the speaker's own is known
   const TONE_MARGIN = 1.6; // a syllable passes when its target tone fits within this factor of the closest other tone
   // Judges a recording against the target tones (e.g. [3, 1]), with the tone changes of connected speech:
   // 3 before 3 is said as 2, 不 before a 4th tone as 2, 一 as 2 before a 4th tone and as 4 before the others.
   // Each syllable passes if one of its accepted tones fits about as well as the best other tone: a clearly
-  // different tone fails, a borderline one doesn't. span: [low, high] of their voice (voiceSpan of their earlier
+  // different tone fails, a borderline one doesn't. span: [low, high] of the speaker's voice (voiceSpan of earlier
   // recordings), or null. Returns { ok, heard: [closest tone or null per syllable] }, or null for no voice.
   function judgeTones(points, target, { span = null, text = '', margin = TONE_MARGIN } = {}) {
     const v = voicedSemis(points);
@@ -448,7 +448,7 @@
       if (ch[i] === '不' && next === 4) allow = [2, 4];
       else if (ch[i] === '一' && next && next !== 5) allow = [next === 4 ? 2 : 4, 1];
       else if (t === 3 && next === 3) allow = [2, 3];
-      // without their range a low tone 3 can't be told from a level one by shape
+      // without the speaker's range a low tone 3 can't be told from a level one by shape
       else if (t === 3 && !span) allow = [3, 1];
       const mine = Math.min(...allow.map((x) => f[x])), other = Math.min(...[1, 2, 3, 4].filter((x) => !allow.includes(x)).map((x) => f[x]));
       return mine <= other * margin + 0.02;
@@ -456,7 +456,7 @@
     return { ok, heard };
   }
   // TONE-ANALYSIS-END
-  // Their voice range, from their last recordings (needs a few before it's trusted)
+  // The speaker's range, from recent recordings (needs a few before it's trusted)
   S.notes.voiceSpan = S.notes.voiceSpan || [];
   delete S.notes.voice;
   const voiceRange = () => (S.notes.voiceSpan.length >= 3
@@ -482,8 +482,8 @@
       h('div', { class: 'sub', html: `${pinyinHTML(n)} — ${gloss}` }), canvas, status, h('div', { class: 'row end' }, rec));
     LD.say(text, { force: true });
     drawPitch(canvas, target, []);
-    // On real voices the tone check fails a correct tone almost half the time, so a miss is a hint to try again,
-    // never marked wrong: only a pass counts, and moving on without one counts as nothing.
+    // The tone check rejects many correct tones from real voices, so a miss only prompts a retry and is never graded
+    // wrong: a pass counts, and moving on without one counts as nothing.
     const skip = h('button', { class: 'ghost', style: { display: 'none' } }, LD.t('desk.next'));
     rec.after(skip);
     const result = await new Promise((res) => {
@@ -607,7 +607,7 @@
     c.append(fb);
     LD.say(w.s, { force: true });
     if (!r.ok && r.heard) {
-      // speech recognition can mishear a learner; let them overrule it after listening
+      // recognition can mishear a learner, so the verdict can be overruled after listening
       fb.append(h('div', { class: 'row' }, h('button', { class: 'ghost', onclick: (e) => { r.ok = true; r.partial = true; e.target.disabled = true; fb.className = 'feedback close'; r.logId?.then((id) => LD.logUpdate(id, { overruled: true })); } }, LD.t('desk.saidRight'))));
     }
     await LD.next(c, { auto: r.ok && !r.partial ? 1500 : 0 });
@@ -913,7 +913,7 @@
   ];
   function renderRight() {
     const R = ui.right; R.innerHTML = '';
-    // character of the day: the next character from words you have met that hasn't been featured
+    // character of the day: the next not-yet-featured character from words already met
     const day = LD.today();
     if (!S.notes.cod[day]) {
       const featured = new Set(Object.values(S.notes.cod));

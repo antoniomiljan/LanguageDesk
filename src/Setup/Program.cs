@@ -17,7 +17,7 @@ namespace LanguageDeskSetup
     // Exit code 0 when it worked; the log is %TEMP%\LanguageDesk-setup.log.
     static class Program
     {
-        const string Release = "https://github.com/antoniomiljan/LanguageDesk/releases/latest/download/";   // set when the repo exists
+        const string Release = "https://github.com/antoniomiljan/LanguageDesk/releases/latest/download/";
         static readonly string LogFile = Path.Combine(Path.GetTempPath(), "LanguageDesk-setup.log");
         const string Title = "LanguageDesk Setup";
 
@@ -30,7 +30,7 @@ namespace LanguageDeskSetup
             Application.SetCompatibleTextRenderingDefault(false);
             var self = Process.GetCurrentProcess().MainModule.FileName;
             var here = Path.GetDirectoryName(self);
-            try { File.Delete(Path.Combine(here, "Setup.old.exe")); } catch { }      // left by updating Setup itself
+            try { File.Delete(Path.Combine(here, "Setup.old.exe")); } catch { }      // left behind by a self-update
 
             if (opt.ContainsKey("/uninstall"))
                 return Uninstall(self, args, silent, opt.ContainsKey("/temp-copy"));

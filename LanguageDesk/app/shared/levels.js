@@ -1,6 +1,6 @@
-// Levels, the same for every desk. On the first day you say where you are, or take a short placement test.
-// Words below the starting level then count as known, and a few quick checks a day from those levels find the
-// gaps: a miss becomes a new word. The desk passes in its word list (in learning order) and its level bands.
+// Starting levels, shared by all desks. On first use the learner picks a level or takes a placement test. Words
+// below the starting level count as known; daily quick checks sample them, and a miss becomes a new word. The desk
+// supplies its word list (in learning order) and level bands.
 //
 //   const L = LD.levels({ W, labels, cuts, notes, show, say, learned, card, done, check?, distractors? })
 //   L.assumed(i)  L.startCut()  L.nextCheck()  L.checkTask(w)  L.setupTask()  L.needsSetup()  L.bandInfo(k)  L.startPicker()
@@ -10,9 +10,9 @@ LD.levels = function ({ key = '', W, labels, cuts, notes = {}, show = (w) => w.w
   const { h, shuffle, pick } = LD, t = LD.t;
   const N = LD.S.notes;
   N.gaps ??= {}; N.checked ??= {};
-  // someone who was already learning before levels existed started at the beginning
+  // progress from before levels existed started at the first level
   if (N.start == null && Object.keys(LD.S.cards).length) N.start = labels[0];
-  // a build made for one person can set the start (preset.js: LD_PRESET = { de: { start: 'B1' } })
+  // preset.js (not shipped) can fix the starting level: LD_PRESET = { de: { start: 'B1' } }
   if (N.start == null && window.LD_PRESET?.[key]?.start) { N.start = LD_PRESET[key].start; LD.save(); }
   const idx = (l) => labels.indexOf(l);
   const band = (k) => [k ? cuts[k - 1] : 0, cuts[k]];
@@ -54,8 +54,8 @@ LD.levels = function ({ key = '', W, labels, cuts, notes = {}, show = (w) => w.w
 
   // ---------- placement test: band by band, from the first ----------
   // Eight words from across each band, asked for their meaning, with "don't know" offered so guessing isn't needed.
-  // Three misses end the band and the test: you start at that band (knowing 6 in 8 passes it, so a slip or two
-  // doesn't drop you a level; the gaps it leaves are what the daily quick checks find). About 1 minute per band.
+  // Three misses end the test at that band, which becomes the starting level. 6 of 8 passes a band, so a slip or two
+  // doesn't cost a level; remaining gaps are left to the daily quick checks. About 1 minute per band.
   const PER_BAND = 8, MISSES = 3;
   async function placement() {
     const asked = [];

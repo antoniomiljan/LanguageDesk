@@ -1,4 +1,4 @@
-// Japanese desk, for someone who already reads kana. The method:
+// Japanese desk, for learners who already read kana. The method:
 //  1. Words in JLPT order (N5 → N1, ~8,000), each a set of skills scheduled separately: listen (sound → meaning),
 //     read (kanji → reading, typed in romaji or kana), and recall (meaning → say it).
 //  2. Each kanji is taught just before the first word that uses it: meaning, readings and stroke order, then
@@ -10,7 +10,7 @@
   const { h, $, shuffle, pick, sleep } = LD;
   const S = LD.load('ja');
   S.notes.kod = S.notes.kod || {};
-  // light glass needs to be denser than the dark desks' to keep dark text readable on a dark wallpaper (once; Settings can change it)
+  // the light theme needs a denser glass than the dark desks to keep text readable over dark wallpapers (set once)
   if (!S.notes.lightGlass) { S.notes.lightGlass = 1; S.settings.glass = 0.5; }
   const BANDS = ['', 'N5', 'N4', 'N3', 'N2', 'N1', LD.t('ja.other')];
   const CODE = 'ja-JP';
@@ -33,8 +33,8 @@
   const D = await LD.dataReady;
   const W = D.words, K = D.kanji, SEN = D.sentences;
 
-  // ---------- Daydesk: same wallpaper as the desktop, and a way back to the home desk ----------
-  // (commands go to Daydesk.ahk through the window title: a file:// page can't reach anything else)
+  // ---------- Daydesk (?host=daydesk): its wallpaper feed, and a button back to its home page ----------
+  // Commands reach Daydesk.exe through the document title (its DeskForm watches for "##<seq> <cmd> <arg>").
   let seq = 0;
   function toDaydesk(cmd, arg = '') {
     document.title = `${TITLE} ##${++seq} ${cmd} ${arg}`;
@@ -200,7 +200,6 @@
   // Word cards also ask Whisper how well the word itself fits the recording (whisper.js, forced scoring), next to
   // what it wrote and next to words one sound away. A short word said right often comes out as a near-homophone
   // (二 as み, 十 as 2) but still scores close to that; said as はし, はち scores lower than はし does.
-  // The margins are tuned on real speakers (tests/speech/run-ja.mjs SWEEP=1).
   const wordTexts = (w) => [...new Set([...forms(w), ...readings(w)])];
   function wordRivals(w) {
     const mine = new Set(readings(w).map(norm)), out = [];
@@ -220,7 +219,8 @@
     const own = wordTexts(w);
     return { texts: [...own, ...wordRivals(w).map((o) => o.r)], own: own.length };
   }
-  const FIT = { free: 2, rival: 0.5 };   // chosen 2026-12-24 on 90 real recordings, confirmed on 87 others (mictest SWEEP)
+  // tuned on 90 real recordings, confirmed on 87 others (tests/speech/run-ja.mjs SWEEP=1)
+  const FIT = { free: 2, rival: 0.5 };
   const USE_FIT = true;
   function fitsWord(fit, own) {
     if (!fit) return false;
@@ -501,7 +501,7 @@
     c.append(fb);
     LD.say(w.s, { force: true });
     if (!r.ok && r.heard) {
-      // speech recognition can mishear a learner; let them overrule it after listening
+      // recognition can mishear a learner, so the verdict can be overruled after listening
       fb.append(h('div', { class: 'row' }, h('button', { class: 'ghost', onclick: (e) => { r.ok = true; r.partial = true; e.target.disabled = true; fb.className = 'feedback close'; r.logId?.then((id) => LD.logUpdate(id, { overruled: true })); } }, LD.t('desk.saidRight'))));
     }
     await LD.next(c, { auto: r.ok && !r.partial ? 1500 : 0 });

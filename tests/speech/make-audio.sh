@@ -3,7 +3,7 @@
 # padded with silence, in three variants (clean, noisy at ~10 dB SNR, quiet at -24 dB).
 set -e
 cd "$(dirname "$0")"
-PIPER=~/.local/share/german-desk/venv/bin/piper
+PIPER=${PIPER:-piper}
 mkdir -p audio
 voice() { [ "$1" = zh ] && echo voices/zh_CN-huayan-medium.onnx || echo voices/no_NO-talesyntese-medium.onnx; }
 jq -r '(.tones[] | "zh\t" + .say), (.speech[] | .lang + "\t" + .say)' cases.json | sort -u |

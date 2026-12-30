@@ -4,9 +4,9 @@ using Microsoft.Win32;
 
 namespace LanguageDesk;
 
-// Once a day, when Setup installed this copy: is there a newer release? Setup records where it installed from
-// (HKCU\Software\LanguageDesk, Source); the release's packs.json says its version. Only that one small file is
-// read, nothing is sent. Off with the tray menu's "Check for updates", or settings.ini check_updates=0.
+// Daily update check for Setup-installed copies: reads packs.json from the source Setup recorded
+// (HKCU\Software\LanguageDesk, Source) and compares versions. Nothing is sent. Disabled from the tray menu or with
+// settings.ini check_updates=0.
 static class Updates
 {
     const string Key = @"Software\LanguageDesk";
@@ -21,7 +21,7 @@ static class Updates
         }
     }
 
-    // Only for a copy Setup installed from a web address, and not before the project has its real release address
+    // only for copies Setup installed here from an https source (not a local folder or the placeholder address)
     public static bool Possible => Source is { } s && s.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
         && !s.Contains("REPLACE-OWNER") && SetupExe != null && InstalledHere;
 
@@ -88,7 +88,7 @@ static class Startup
         try { if (File.Exists(OldLink)) File.Delete(OldLink); } catch { }      // the AutoHotkey version's shortcut
     }
 
-    // An entry made from another folder (the person moved LanguageDesk) follows this copy
+    // an entry pointing at another folder (the install was moved) is updated to this copy
     public static void Refresh()
     {
         if (On)

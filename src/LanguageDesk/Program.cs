@@ -8,14 +8,14 @@ static class Program
 
     //   LanguageDesk.exe              start (or, if it's running, open the picker)
     //   LanguageDesk.exe /startup     started with Windows: no "is running" note
-    //   LanguageDesk.exe /quit        Setup, before updating or uninstalling: the running copy puts the person's
+    //   LanguageDesk.exe /quit        Setup, before updating or uninstalling: the running copy puts the user's
     //                                 wallpaper back and ends; this waits for that
     [STAThread]
     static int Main(string[] args)
     {
         bool Has(string a) => args.Contains(a, StringComparer.OrdinalIgnoreCase);
-        // programs it starts (the browser for a link) inherit this folder; left at the install folder, one still running
-        // would keep uninstall from removing it
+        // child processes (the browser opening a link) inherit the working directory; leaving it at the install folder
+        // would block uninstall while they run
         try { Directory.SetCurrentDirectory(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)); } catch { }
         using var single = new Mutex(true, @"Local\LanguageDesk", out var first);
         if (Has("/quit"))
@@ -28,7 +28,7 @@ static class Program
         }
         if (!first)
         {
-            // /sync comes from Setup or dev-sync restarting it: one already running needs nothing
+            // /sync (Setup restarting it after an update): a copy that is already running needs nothing
             if (!Has("/startup") && !Has("/sync"))
                 Tell(ShowPickerMessage);
             return 0;

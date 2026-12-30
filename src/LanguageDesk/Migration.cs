@@ -4,10 +4,9 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace LanguageDesk;
 
-// The AutoHotkey version ran the desks in Edge, from file:// pages, with their own Edge profile
-// (%LOCALAPPDATA%\LanguageDesk\edge). Progress is in that profile's local storage ("ld-<language>" keys). Once, on
-// the first start of this version, a hidden WebView2 opens a copy of that storage, reads the keys, and writes them
-// for the new page address. Nothing is deleted: the old profile stays where it was.
+// One-time migration from the AutoHotkey version, which ran the desks in Edge from file:// pages with a dedicated
+// profile (%LOCALAPPDATA%\LanguageDesk\edge). A hidden WebView2 opens a copy of that profile, reads the "ld-*" local
+// storage keys and writes them under the current origin. The old profile is left in place.
 static class Migration
 {
     static string Temp => Path.Combine(Paths.Data, "migrate");
@@ -54,7 +53,7 @@ static class Migration
         }
         catch (Exception e)
         {
-            // tried again on the next start; the desks still work meanwhile (and Settings → Restore can bring a backup)
+            // retried on the next start; the desks work meanwhile, and a backup can be restored from Settings
             Log.Error("moving old progress", e);
         }
         finally
@@ -64,7 +63,7 @@ static class Migration
         }
     }
 
-    // its WebView2 browser process keeps the folder open for a moment after the control is gone
+    // the browser process holds the folder briefly after the control is disposed
     static async Task RemoveTemp()
     {
         for (var i = 0; i < 20 && Directory.Exists(Temp); i++)
@@ -81,7 +80,7 @@ static class Migration
         await web.EnsureCoreWebView2Async(env);
         if (serveBlank)
         {
-            // a page of its own at the desks' address, so the desk itself isn't started for this
+            // a blank page on the desks' origin, so no desk script runs
             web.CoreWebView2.AddWebResourceRequestedFilter(url, CoreWebView2WebResourceContext.Document);
             web.CoreWebView2.WebResourceRequested += (_, a) =>
                 a.Response = web.CoreWebView2.Environment.CreateWebResourceResponse(

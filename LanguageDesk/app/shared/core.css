@@ -1,4 +1,4 @@
-/* LanguageDesk: glass panels over the profile's wallpaper. Each language sets its colours on body.zh / body.no. */
+/* Shared layout: glass panels over the wallpaper. Each desk.css sets its palette on body.<code>. */
 :root {
   --ink: #f3efe8; --dim: #b9b2a6; --faint: rgba(255, 255, 255, .08); --line: rgba(255, 255, 255, .12);
   --tint: 18, 16, 15; --ga: .42; --blur: 8px;

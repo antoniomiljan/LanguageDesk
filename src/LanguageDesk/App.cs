@@ -3,9 +3,9 @@ using Microsoft.Web.WebView2.Core;
 
 namespace LanguageDesk;
 
-// LanguageDesk runs quietly in the tray. The hotkey (Win+Alt+P; settings.ini [desk] hotkey) picks a desk, which
-// fills one monitor inside the desktop; "Stop studying" closes it and puts the person's own wallpaper back.
-// Every start begins with the normal desktop: a desk opens only when one is picked.
+// Tray application. The hotkey (Win+Alt+P; settings.ini [desk] hotkey) opens the picker; the chosen desk fills one
+// monitor inside the desktop layer, and "Stop studying" closes it and restores the user's wallpaper. A desk opens
+// only when picked (or resumed after an update), never on a plain start.
 sealed class App : ApplicationContext
 {
     public static readonly Settings Settings = new(Path.Combine(Paths.Data, "settings.ini"));
@@ -62,24 +62,24 @@ sealed class App : ApplicationContext
         tray.Visible = true;
 
         Startup.Refresh();
-        // a copy unzipped without Setup (the personal builds) can ask, in defaults.ini, to start with Windows once
+        // a copy unzipped without Setup can request start-with-Windows once, via defaults.ini
         if (Settings.Get("start_with_windows") == "1" && Settings.Get("start_with_windows_done") == "")
         {
             Startup.Set(true);
             Settings.Set("start_with_windows_done", "1");
         }
-        // the old version's progress first: a desk mustn't open before it is in place
+        // migrate AutoHotkey-era progress before any desk opens
         Run(() => migration = Migration.Run());
         // started again after an update (/sync): the desk that was open when Setup closed LanguageDesk
         var resume = Settings.Get("resume");
         Settings.Set("resume", "");
         if (args.Contains("/sync", StringComparer.OrdinalIgnoreCase) && packs.Any(p => p.Key == resume))
-            Run(() => Study(resume, focus: false), 50);     // the person is busy elsewhere: no focus
+            Run(() => Study(resume, focus: false), 50);     // the user is busy elsewhere: no focus
         else if (current != "none")
             Run(StopStudying, 50);       // left studying last time (Windows shut down with a desk open)
         if (args.Length == 0)
             tray.ShowBalloonTip(4000, "LanguageDesk is running", $"Press {hotkey.Name} to choose a desk.", ToolTipIcon.None);
-        // offered once per language, so one added later is offered too; 0.3.7 saved "yes" after its single offer
+        // offered once per language, so packs added later are offered too; 0.3.7 stored a single "yes"
         var voices = packs.Select(p => p.Voice).Where(v => v != "").ToList();
         var offered = Settings.Get("voices_offered") is var o && o == "yes" ? voices.ToHashSet() : o.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
         var offer = voices.Any(v => Voices.Missing(v) && !offered.Contains(v));
@@ -88,7 +88,7 @@ sealed class App : ApplicationContext
         if (offer)
             Run(InstallVoices, 3000);
         Run(CheckForUpdate, 60_000);
-        // it usually runs for weeks: once a day, not only at start
+        // checked daily, not only at start: the process typically runs for weeks
         var daily = new System.Windows.Forms.Timer { Interval = 3_600_000 };
         daily.Tick += (_, _) => { if (Settings.Get("update_checked") != DateTime.Now.ToString("yyyy-MM-dd")) CheckForUpdate(); };
         daily.Start();
@@ -139,8 +139,8 @@ sealed class App : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => Application.Exit()));
     }
 
-    // A message of its own on top: without an owner, Windows hangs it on the active window, which can be the desk
-    // down in the desktop layer, behind every window
+    // Message boxes need a topmost owner: unowned, Windows attaches them to the active window, which may be the desk
+    // in the desktop layer, behind every other window
     static DialogResult Say(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon)
     {
         using var owner = new Form { TopMost = true, ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, Size = new Size(1, 1),
@@ -165,7 +165,7 @@ sealed class App : ApplicationContext
     }
 
     // ---------- studying ----------
-    // focus: chosen just now by the person, so their keys go to it
+    // focus: the user just chose this desk, so it takes keyboard focus
     void Study(string key, bool focus = true)
     {
         var pack = packs.First(p => p.Key == key);
@@ -184,7 +184,7 @@ sealed class App : ApplicationContext
     void StopStudying()
     {
         if (current == "none")
-            return;          // the person may have changed their wallpaper since; leave it alone
+            return;          // the user may have changed their wallpaper since; leave it alone
         current = "none";
         Settings.Set("profile", "none");
         CloseDesk();
@@ -218,7 +218,7 @@ sealed class App : ApplicationContext
         {
             if (e is WebView2RuntimeNotFoundException)
             {
-                // nothing to retry until it's installed; the desk goes first, so it can't hold the message
+                // nothing to retry until WebView2 is installed; close the desk first so it can't own the message box
                 StopStudying();
                 if (Say("LanguageDesk needs Microsoft Edge WebView2, which is part of Windows 11 and up-to-date Windows 10.\n\n"
                     + "Open Microsoft's WebView2 page? Get the \"Evergreen Bootstrapper\" there, then pick a desk again.",
@@ -247,13 +247,13 @@ sealed class App : ApplicationContext
             }
             d.Dispose();
         }
-        // when Explorer took the window with it, WebView2 has already let go of itself
+        // if Explorer destroyed the window, WebView2 has already been released
         catch (InvalidOperationException) when (!alive) { }
         catch (Exception e) { Log.Error("close desk", e); }
     }
 
-    // Keeps the desk inside the desktop. Explorer restarting takes the desk with it, and a change of Windows' scaling
-    // doesn't lay it out again: both reopen it.
+    // Keeps the desk alive: an Explorer restart destroys the desktop window and a DPI change doesn't relayout the
+    // desk, so both reopen it.
     void Keep()
     {
         if (current == "none")
@@ -275,13 +275,13 @@ sealed class App : ApplicationContext
         {
             focusPending = false;
             desk.TakeFocus();
-            // the page is still starting up and can take the focus away again: once more, unless the person has gone elsewhere
+            // the page is still starting up and can take the focus away again: once more, unless the user has gone elsewhere
             var d = desk;
             Run(() => { if (d.Alive && Native.GetForegroundWindow() == d.Handle) d.TakeFocus(); }, 1500);
         }
     }
 
-    // The screen size changed, or monitors came or went: the wallpaper follows, and the desk reopens at the new size
+    // Display configuration changed: reapply the wallpaper and reopen the desk at the new size
     void DisplayChanged()
     {
         if (current == "none")
@@ -325,7 +325,7 @@ sealed class App : ApplicationContext
     // ---------- wallpaper (only packs with their own wallpaper change it) ----------
     static bool IsKitWallpaper(string path) => path.StartsWith(Path.Combine(Paths.App, "wallpapers") + "\\", StringComparison.OrdinalIgnoreCase);
 
-    // Taken each time studying starts, so "Stop studying" brings back whatever the person had then
+    // Taken each time studying starts, so "Stop studying" brings back whatever the user had then
     void RememberOwnWallpaper()
     {
         if (target == null)
@@ -362,7 +362,7 @@ sealed class App : ApplicationContext
             Desktop.SetWallpaper(m, own);
     }
 
-    // A pack's wallpaper left on a monitor the desk no longer uses gets the person's own back
+    // A pack's wallpaper left on a monitor the desk no longer uses gets the user's back
     void ClearOtherMonitors()
     {
         foreach (var m in Desktop.Monitors())
@@ -378,8 +378,8 @@ sealed class App : ApplicationContext
     }
 
     // ---------- the picture behind a desk without its own wallpaper ----------
-    // The chosen picture, or else this monitor's wallpaper now (copied, since Windows may keep it in a cache file
-    // without an extension), so the desk looks see-through. Served to the page from the background folder.
+    // The chosen picture, or else this monitor's current wallpaper, so the desk appears transparent. Copied into the
+    // background folder (Windows may cache it without an extension) and served from BackgroundHost.
     string BehindPicture()
     {
         var chosen = Settings.Get("background");
@@ -394,7 +394,7 @@ sealed class App : ApplicationContext
             var ext = Path.GetExtension(source).ToLowerInvariant() is ".png" or ".webp" or ".bmp" or ".gif" ? Path.GetExtension(source).ToLowerInvariant() : ".jpg";
             var name = "behind" + ext;
             File.Copy(source, Path.Combine(Paths.Backgrounds, name), true);
-            return $"https://{DeskForm.BackgroundHost}/{name}?t={DateTime.Now.Ticks}";      // a new address, so a changed picture shows
+            return $"https://{DeskForm.BackgroundHost}/{name}?t={DateTime.Now.Ticks}";      // cache-busting
         }
         catch (Exception e)
         {
@@ -442,7 +442,7 @@ sealed class App : ApplicationContext
         {
             using var ps = Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -Langs {codes}") { UseShellExecute = true, Verb = "runas" });
             if (ps != null)
-                await ps.WaitForExitAsync();     // minutes of Windows Update: the desk and tray keep working meanwhile
+                await ps.WaitForExitAsync();     // can take minutes (Windows Update); the UI stays responsive
         }
         catch
         {
@@ -452,20 +452,20 @@ sealed class App : ApplicationContext
         tray.ShowBalloonTip(3000, "Voices installed", "The desk reopens so it can use them.", ToolTipIcon.None);
         if (current == "none")
             return;
-        // WebView2's browser process lists the voices once, when it starts: a desk reopened in it still has none
+        // WebView2 enumerates voices once per browser process, so the desk must reopen in a new one
         CloseDesk();
-        lastOpen = DateTime.Now;        // Keep() waits 10 s before reopening it: not in the old process meanwhile
+        lastOpen = DateTime.Now;        // holds off Keep(), which would otherwise reopen it in the old process
         await DeskForm.EndBrowser();
         if (current != "none" && desk == null)
             OpenDesk();
     }
 
     // ---------- ending ----------
-    // Setup closes LanguageDesk to update it (/quit): the open desk comes back when it starts again with /sync
+    // Setup stops LanguageDesk with /quit before updating and restarts it with /sync, which reopens the desk
     public void RememberForUpdate() => Settings.Set("resume", current);
 
     bool quitting;
-    // However it ends, it never leaves a language wallpaper behind
+    // never leave a pack's wallpaper behind, however the process ends
     public void Quit()
     {
         if (quitting)

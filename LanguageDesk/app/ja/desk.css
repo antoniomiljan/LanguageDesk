@@ -1,4 +1,4 @@
-/* Japanese desk: light frosted glass in whites and greys (to sit on any wallpaper), dark ink, one slate-blue accent */
+/* Japanese desk: light frosted glass that suits any wallpaper, dark ink, one slate-blue accent */
 body.ja {
   --tint: 244, 245, 248; --ga: .66; --glass2: rgba(255, 255, 255, .42); --line: rgba(29, 32, 39, .12); --faint: rgba(29, 32, 39, .08);
   --ink: #15171c; --dim: #3e4452;
@@ -79,9 +79,9 @@ body.ja {
 /* right panel */
 .ja header .home { font-size: 14px; color: var(--accent); }
 
-/* clearer glass, as on the home desk: a strong blur and a brighter backdrop keep text readable when it's see-through */
+/* strong blur and a brighter backdrop keep text readable at low glass opacity */
 body.ja .panel { backdrop-filter: blur(30px) saturate(1.5) brightness(1.12); -webkit-backdrop-filter: blur(30px) saturate(1.5) brightness(1.12); }
-/* the same bold clock as the home desk (the thin one read as an old phone lock screen) */
+/* bolder clock weight than the dark desks */
 body.ja .clock b { font: 650 32px var(--display); letter-spacing: -.03em; }
 /* the instruction and Show outline share one line under the pad, so both stay in view on short screens */
 .wtools { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }

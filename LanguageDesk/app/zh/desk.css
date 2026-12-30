@@ -1,5 +1,5 @@
 /* Chinese desk. Tone colours follow the common learner scheme (1 red, 2 orange, 3 green, 4 blue, neutral grey). */
-/* palette from the wallpaper (misty teal Great Wall): deep teal glass, cinnabar accent */
+/* palette: deep teal glass, cinnabar accent */
 body.zh {
   --tint: 4, 30, 38; --glass2: rgba(160, 217, 226, .07); --line: rgba(160, 217, 226, .16);
   --ink: #eef7f7; --dim: #a9c4c8;

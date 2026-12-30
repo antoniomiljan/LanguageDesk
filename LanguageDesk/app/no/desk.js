@@ -1,4 +1,4 @@
-// Norwegian desk: a profile for the alphabet desk (alpha.js). What Norwegian adds to the method: æ ø å and the
+// Norwegian desk: a profile of shared/alpha.js. What Norwegian adds to the method: æ ø å and the
 // letters that change or go quiet, the two word melodies; nouns with en / ei / et and "the" as an ending; past tense
 // classes and adjective agreement, drilled by generating forms (grammar.js).
 'use strict';

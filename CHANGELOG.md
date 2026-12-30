@@ -1,17 +1,17 @@
 # Changes
 
-What's new in each release of LanguageDesk. A release's notes on GitHub are its section here.
+Changes in each release. Each section is also the release's notes on GitHub.
 
 ## Unreleased
 
-- Removing the Chinese desk in Setup no longer breaks the Japanese desk's writing pad (both used the same file).
-- Setup leaves LanguageDesk running when an update finds nothing to change, and after an update it no longer says
-  your desk is open again when none was open.
-- The German desk's Formen tab no longer shows “Something went wrong” before you have learned any words.
-- The offline speaking check is about twice as fast: it now uses several of the PC's cores.
-- The German and Norwegian desks now run on one shared desk, which new languages will use too. The Norwegian desk
-  gains what the German one already had: starting above A1 it no longer shows "Sounds" as your level, the Today
-  panel counts the day's quick checks, and a word the quick checks found you didn't know says so.
+- The offline speaking check is about twice as fast, using several CPU cores.
+- German and Norwegian now share one desk. Norwegian gains what German already had: above A1 the level no longer
+  shows as "Sounds", the Today panel counts the day's quick checks, and words a quick check found unknown are
+  marked as such.
+- Fixed: removing Chinese in Setup broke the Japanese writing pad.
+- Fixed: the German Formen tab showed "Something went wrong" before any words were learned.
+- Fixed: Setup restarted LanguageDesk even when an update changed nothing, and reported the desk as reopened when
+  none had been open.
 
 ## 0.3.8 (2026-12-29)
 

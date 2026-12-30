@@ -28,7 +28,7 @@ sealed class Picker : Form
 
         var dpi = DeviceDpi / 96f;
         int S(float v) => (int)Math.Round(v * dpi);
-        var area = System.Windows.Forms.Screen.FromPoint(Cursor.Position).WorkingArea;    // opens where the person is looking
+        var area = System.Windows.Forms.Screen.FromPoint(Cursor.Position).WorkingArea;    // the monitor under the cursor
 
         var title = new Label { Text = "What are we studying?", ForeColor = Text1, Font = new Font("Segoe UI Semibold", 20), AutoSize = true, Location = new Point(S(28), S(20)) };
         Controls.Add(title);
@@ -77,7 +77,7 @@ sealed class Picker : Form
             height += S(70);
         }
         Bounds = new Rectangle(area.X + (area.Width - width) / 2, area.Y + (area.Height - height) / 2, width, height);
-        // start on the other desk: switching is the usual reason to open the picker
+        // preselect another desk: switching is the common reason to open the picker
         var cur = packs.ToList().FindIndex(p => p.Key == current);
         Highlight(cur >= 0 ? (cur + 1) % n : 0);
         Deactivate += (_, _) => Close();

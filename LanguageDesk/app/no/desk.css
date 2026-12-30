@@ -1,5 +1,5 @@
 /* Norwegian desk. Gender colours: en (masculine) blue, ei (feminine) rose, et (neuter) green. */
-/* palette from the wallpaper (Reine, Lofoten): plum-navy glass, warm sunlit accent, sky blue */
+/* palette: plum-navy glass, warm amber accent, sky blue */
 body.no {
   --tint: 30, 22, 40; --glass2: rgba(185, 201, 240, .07); --line: rgba(185, 201, 240, .16);
   --ink: #f4f1f6; --dim: #b9b3c4;

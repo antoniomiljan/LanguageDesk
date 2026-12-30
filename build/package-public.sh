@@ -1,10 +1,10 @@
 #!/bin/bash
 # The public build, for a GitHub release (dist/public/). Nothing personal: no wallpapers, no presets, no dev tools.
 #   Setup.exe                   picks the languages and downloads only those
-#   LanguageDesk-core.zip       LanguageDesk.exe, the shared desk code, tools, README and licences
+#   LanguageDesk-core.zip       LanguageDesk.exe, app/shared/, app/vendor/hanzi-writer.min.js, tools, README, licences
 #   LanguageDesk-runtime.zip    the .NET runtime LanguageDesk carries (changes only with a .NET update)
-#   LanguageDesk-<code>.zip     one per language pack (app/<code>/, <code>.html and what that pack needs)
-#   LanguageDesk-speech.zip     offline speech checking (Whisper), for any pack
+#   LanguageDesk-<code>.zip     one per language pack: app/<code>/ and app/<code>.html
+#   LanguageDesk-speech.zip     offline speech check: app/whisper.js, app/models/, app/vendor/whisper/
 #   LanguageDesk-full.zip       all of the above in one folder, to unzip and run without Setup
 #   packs.json                  what Setup offers: each part's file, size and SHA-256 (format 2, Setup/Manifest.cs)
 # Each zip unpacks into the same LanguageDesk\ folder, so installing a pack is unzipping it over the core.
