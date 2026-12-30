@@ -4,13 +4,13 @@
 //   2. progress saved by word loads onto each word's place in this word list, wherever that is
 //   3. progress for a word this list doesn't have is kept as it was
 //   4. a backup from 0.3.7 restores the same way
-//   node build/tests/progress.mjs [scratch]
+//   node tests/progress.mjs [scratch]
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const app = join(dirname(fileURLToPath(import.meta.url)), '../../LanguageDesk/app');
+const app = join(dirname(fileURLToPath(import.meta.url)), '../LanguageDesk/app');
 const scratch = process.argv[2] || '/tmp';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const prof = mkdtempSync(join(scratch, 'prof-'));

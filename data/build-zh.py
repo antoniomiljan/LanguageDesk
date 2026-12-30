@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds LanguageDesk/app/zh/data.js and strokes-N.js from the sources in build/dict/.
+"""Builds LanguageDesk/app/zh/data.js and strokes-N.js from the sources in data/dict/.
 
   hsk30.csv              HSK 3.0 word list (ivankra/hsk30, MIT): 11,092 words in bands 1-6 and 7-9, CEDICT keys
   cedict.txt.gz          CC-CEDICT (CC BY-SA): English meanings, classifiers, readings for words outside HSK

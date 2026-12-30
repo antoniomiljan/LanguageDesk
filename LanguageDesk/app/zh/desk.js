@@ -33,7 +33,7 @@
   const D = await LD.dataReady;
   const W = D.words, C = D.chars, SEN = D.sentences, SY = D.syllables;
 
-  // ---------- spoken answers are compared by sound (also run on recordings by build/mictest/run.mjs) ----------
+  // ---------- spoken answers are compared by sound (also run on recordings by tests/speech/run.mjs) ----------
   // SOUND-MATCH-START
   // A recognizer writes what it hears as characters, and Chinese has many characters per sound (她/他 tā,
   // 教室/教师 jiàoshì, 食物/十五 shíwù). So both sides become toneless pinyin, syllable by syllable: HSK words
@@ -340,7 +340,7 @@
     c.append(h('div', { class: `feedback ${r.ok ? 'ok' : r.partial ? 'close' : 'no'}`, html: `<b class="big t${t}">${ch}</b> ${pinyinHTML(syl + t)} — ${gloss}${r.message ? `<br>${r.message}` : ''}` }));
     await LD.next(c, { auto: r.ok ? 1100 : 0 });
   }
-  // ---------- tone analysis: pure functions, also run on real recordings by build/mictest/run.mjs ----------
+  // ---------- tone analysis: pure functions, also run on real recordings by tests/speech/run.mjs ----------
   // TONE-ANALYSIS-START
   const semis = (hz) => 12 * Math.log2(hz / 100);
   const avgOf = (a) => a.reduce((x, y) => x + y, 0) / a.length;

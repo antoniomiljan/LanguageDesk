@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds LanguageDesk/app/de/data.js from the sources in build/dict/.
+"""Builds LanguageDesk/app/de/data.js from the sources in data/dict/.
 
   kaikki-German.jsonl.gz      German entries of English Wiktionary (kaikki.org / wiktextract, CC BY-SA), cut down to the
                               fields used here: meanings, gender, noun/verb/adjective forms, IPA

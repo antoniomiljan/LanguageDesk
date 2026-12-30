@@ -13,7 +13,7 @@
 // speech matching, its own drills). Its words, lessons and grammar.js stay in the language's folder.
 'use strict';
 (() => {
-  // shared with the profiles (and build/mictest/run-de.mjs reads these two lines)
+  // shared with the profiles (and tests/speech/run-de.mjs reads these two lines)
   const norm = (s) => s.toLowerCase().replace(/[.,!?;:"„“”«»]/g, '').replace(/\s+/g, ' ').trim();
   function lev(a, b) {
     const dp = Array.from({ length: b.length + 1 }, (_, j) => j);

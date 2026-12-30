@@ -10,7 +10,7 @@ from collections import defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 REAL = os.path.join(HERE, 'real')
 AUDIO = os.path.join(REAL, 'audio')
-DICT = os.path.join(HERE, '..', 'dict')
+DICT = os.path.join(HERE, '../../data/dict')
 APP = os.path.join(HERE, '../../LanguageDesk/app')
 UA = {'User-Agent': 'languagedesk-mictest/0.1 (local testing script)'}
 random.seed(13)

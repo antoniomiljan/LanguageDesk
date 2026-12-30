@@ -66,7 +66,7 @@
       const accepted = (w) => (w.pos === 'noun' && w.g ? [`${art(w)} ${w.w}`] : [w.w]);
 
     // SOUND-MATCH-START
-    // build/mictest/run-de.mjs runs this block on its own, with W and FORMS
+    // tests/speech/run-de.mjs runs this block on its own, with W and FORMS
     // Whisper writes numbers as digits (80 for achtzig, 14 for vierzehn)
     const ONES = ['null', 'eins', 'zwei', 'drei', 'vier', 'fuenf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwoelf', 'dreizehn', 'vierzehn', 'fuenfzehn', 'sechzehn', 'siebzehn', 'achtzehn', 'neunzehn'];
     const TENS = ['', '', 'zwanzig', 'dreissig', 'vierzig', 'fuenfzig', 'sechzig', 'siebzig', 'achtzig', 'neunzig'];
@@ -122,7 +122,7 @@
     const CLOSE = { long: 7, sentence: 6 };
     // Word cards also ask Whisper how well the word itself fits the recording (whisper.js, forced scoring), next to
     // what it wrote and next to words one sound away (Rechnung / Richtung would not be, Hund / Hand is).
-    // The margins are tuned on real speakers (build/mictest/run-de.mjs SWEEP=1).
+    // The margins are tuned on real speakers (tests/speech/run-de.mjs SWEEP=1).
     let BY_LEN = null;
     function wordRivals(w) {
       BY_LEN ??= W.reduce((m, o) => { const k = klang(o.w); (m[k.length] ??= []).push([k, o]); return m; }, {});

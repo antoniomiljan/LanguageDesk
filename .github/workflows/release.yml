@@ -37,8 +37,8 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Word data and speech model (build/data.txt)
-        run: bash build/fetch-data.sh
+      - name: Word data and speech model (data/data.txt)
+        run: bash data/fetch-data.sh
 
       - name: Version
         id: version

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds LanguageDesk/app/no/data.js from the sources in build/dict/.
+"""Builds LanguageDesk/app/no/data.js from the sources in data/dict/.
 
   kaikki-NorwegianBokmal.jsonl.gz   Norwegian Bokmål entries of English Wiktionary (kaikki.org / wiktextract, CC BY-SA):
                                     meanings, gender, noun/verb/adjective forms, IPA with pitch accent

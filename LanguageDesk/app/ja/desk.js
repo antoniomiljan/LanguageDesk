@@ -60,7 +60,7 @@
   // ---------- kana ----------
   // SOUND-MATCH-START
   const hasKanji = (s) => /[\u4e00-\u9fff々]/.test(s);
-  // build/mictest/run-ja.mjs runs this block on its own, with W and K
+  // tests/speech/run-ja.mjs runs this block on its own, with W and K
   const hira = (s) => String(s).replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
   const kata = (s) => String(s).replace(/[\u3041-\u3096]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
   const VOWEL = {};
@@ -200,7 +200,7 @@
   // Word cards also ask Whisper how well the word itself fits the recording (whisper.js, forced scoring), next to
   // what it wrote and next to words one sound away. A short word said right often comes out as a near-homophone
   // (二 as み, 十 as 2) but still scores close to that; said as はし, はち scores lower than はし does.
-  // The margins are tuned on real speakers (build/mictest/run-ja.mjs SWEEP=1).
+  // The margins are tuned on real speakers (tests/speech/run-ja.mjs SWEEP=1).
   const wordTexts = (w) => [...new Set([...forms(w), ...readings(w)])];
   function wordRivals(w) {
     const mine = new Set(readings(w).map(norm)), out = [];

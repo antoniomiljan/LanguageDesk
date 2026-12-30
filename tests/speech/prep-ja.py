@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Adds the desk's sentence tokens (surface, reading if it has kanji, word index) to the sentence cases in
-# real/cases-ja.json, the way build-ja.py makes them. Run with build/.venv-ja/bin/python.
+# real/cases-ja.json, the way build-ja.py makes them. Run with data/.venv-ja/bin/python.
 import json, os, re, subprocess
 import fugashi
 

@@ -420,7 +420,7 @@ const LD = (() => {
     if (audioCtx.state === 'suspended') await audioCtx.resume();
     return { stream: micStream, ctx: audioCtx };
   }
-  // pure code, also run on recordings by build/mictest/offline.mjs
+  // pure code, also run on recordings by tests/speech/offline.mjs
   // PITCH-TRACKER-START
   function rmsOf(buf) {
     let s = 0;

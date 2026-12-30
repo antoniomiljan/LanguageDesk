@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Builds LanguageDesk/app/ja/data.js and strokes-N.js from the sources in build/dict/.
-Run with the build venv, which has the tokenizer:  build/.venv-ja/bin/python -I build/build-ja.py
+"""Builds LanguageDesk/app/ja/data.js and strokes-N.js from the sources in data/dict/.
+Run with the build venv, which has the tokenizer:  data/.venv-ja/bin/python -I data/build-ja.py
 
   ja-vocab-n5..n1.csv     JLPT vocabulary (jamsinclair/open-anki-jlpt-decks, MIT; from Jonathan Waller's lists)
   ja-kanji.json           kanji meanings, readings, JLPT level, frequency (davidluzgouveia/kanji-data, MIT; KANJIDIC2)

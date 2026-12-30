@@ -1,36 +1,37 @@
 #!/bin/bash
-# Fills build/dict/ with the sources build/build-*.py make the word data from (build/build-data.sh runs them all).
-#   bash build/fetch-sources.sh            the exact sources the current word data was built from: the snapshot named
-#                                          in build/sources.txt (from build/data-bundle.sh), checked by its SHA-256
-#   bash build/fetch-sources.sh --latest   today's versions from each project instead, to update the word lists.
+# Fills data/dict/ with the sources data/build-*.py make the word data from (data/build-data.sh runs them all).
+#   bash data/fetch-sources.sh            the exact sources the current word data was built from: the snapshot named
+#                                          in data/sources.txt (from data/data-bundle.sh), checked by its SHA-256
+#   bash data/fetch-sources.sh --latest   today's versions from each project instead, to update the word lists.
 #                                          Tatoeba, Wiktionary and CC-CEDICT change every week, so the words and
 #                                          sentences will differ a little from the release data.
 # SOURCES_FILE=<path> unpacks a local copy of the snapshot. The licences are in build/public/NOTICE.txt.
 set -e
 cd "$(dirname "$0")/.."
-mkdir -p build/dict
+mkdir -p data/dict
 
 if [ "${1:-}" != --latest ]; then
-  url=$(sed -n 's/^url=//p' build/sources.txt)
-  sha=$(sed -n 's/^sha256=//p' build/sources.txt)
+  url=$(sed -n 's/^url=//p' data/sources.txt)
+  sha=$(sed -n 's/^sha256=//p' data/sources.txt)
   file=${SOURCES_FILE:-}
   if [ -z "$file" ]; then
     file=$(mktemp)
     trap 'rm -f "$file"' EXIT
     curl -fsSL --retry 3 -o "$file" "$url"
   fi
-  echo "$sha  $file" | sha256sum -c --quiet || { echo "the sources snapshot doesn't match build/sources.txt" >&2; exit 1; }
-  tar -xzf "$file"
-  echo "sources in place: $(ls build/dict | wc -l) files, $(du -sh build/dict | cut -f1)"
+  echo "$sha  $file" | sha256sum -c --quiet || { echo "the sources snapshot doesn't match data/sources.txt" >&2; exit 1; }
+  # snapshots made before 2026-12-30 hold build/dict/…
+  tar -xzf "$file" --transform 's#^build/dict/#data/dict/#'
+  echo "sources in place: $(ls data/dict | wc -l) files, $(du -sh data/dict | cut -f1)"
   exit 0
 fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-get() {    # get <file in build/dict> <url>: downloads to a temporary file first, so a failed download leaves no half file
+get() {    # get <file in data/dict> <url>: downloads to a temporary file first, so a failed download leaves no half file
   echo "  $1"
   curl -fsSL --retry 3 -o "$tmp/$1" "$2"
-  mv "$tmp/$1" "build/dict/$1"
+  mv "$tmp/$1" "data/dict/$1"
 }
 gh=https://raw.githubusercontent.com
 freq=$gh/hermitdave/FrequencyWords/master/content/2018
@@ -49,7 +50,7 @@ echo "Norwegian"
 echo "  kaikki-NorwegianBokmal.jsonl.gz (90 MB)"
 curl -fsSL --retry 3 "https://kaikki.org/dictionary/Norwegian%20Bokm%C3%A5l/kaikki.org-dictionary-NorwegianBokm%C3%A5l.jsonl" \
   | gzip -9n > "$tmp/no.jsonl.gz"
-mv "$tmp/no.jsonl.gz" build/dict/kaikki-NorwegianBokmal.jsonl.gz
+mv "$tmp/no.jsonl.gz" data/dict/kaikki-NorwegianBokmal.jsonl.gz
 get no_50k.txt $freq/no/no_50k.txt
 get nob_sentences.tsv.bz2 $tatoeba/nob/nob_sentences.tsv.bz2
 get nob-eng_links.tsv.bz2 $tatoeba/nob/nob-eng_links.tsv.bz2
@@ -72,7 +73,7 @@ for line in sys.stdin:
     out.write((json.dumps(keep, ensure_ascii=False) + "\n").encode("utf-8"))
 out.close()
 ' "$tmp/de.jsonl.gz"
-mv "$tmp/de.jsonl.gz" build/dict/kaikki-German.jsonl.gz
+mv "$tmp/de.jsonl.gz" data/dict/kaikki-German.jsonl.gz
 get de_50k.txt $freq/de/de_50k.txt
 get deu_sentences.tsv.bz2 $tatoeba/deu/deu_sentences.tsv.bz2
 get deu-eng_links.tsv.bz2 $tatoeba/deu/deu-eng_links.tsv.bz2
@@ -86,4 +87,4 @@ get jpn-eng_links.tsv.bz2 $tatoeba/jpn/jpn-eng_links.tsv.bz2
 
 echo "English (the translations of the example sentences)"
 get eng_sentences.tsv.bz2 $tatoeba/eng/eng_sentences.tsv.bz2
-echo "sources in place: $(ls build/dict | wc -l) files, $(du -sh build/dict | cut -f1)"
+echo "sources in place: $(ls data/dict | wc -l) files, $(du -sh data/dict | cut -f1)"
