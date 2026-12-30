@@ -27,7 +27,7 @@ zipdir() {   # zipdir <staging folder holding LanguageDesk/> <zip name>
 }
 
 mkdir -p "$stage/core/$L"
-(cd $L && cp -r --parents tools app/core.js app/core.css app/levels.js app/text "$stage/core/$L/")
+(cd $L && cp -r --parents tools app/core.js app/core.css app/levels.js app/alpha.js app/alpha.css app/text "$stage/core/$L/")
 cp -r build/out/app/. "$stage/core/$L/"
 cp build/public/README.txt LICENSE.txt build/public/NOTICE.txt "$stage/core/$L/"
 zipdir "$stage/core" LanguageDesk-core.zip

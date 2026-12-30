@@ -1,5 +1,6 @@
 // LanguageDesk core: progress storage, the study day, FSRS scheduling, speech out/in, pitch tracking,
-// the page frame and the answer widgets. Each language (zh/desk.js, no/desk.js, ja/desk.js) builds its own method on top.
+// the page frame and the answer widgets. Each language builds its method on top: zh/desk.js and ja/desk.js on
+// their own, German and Norwegian as profiles of the alphabet desk (alpha.js).
 'use strict';
 const LD = (() => {
   const DAY = 864e5;

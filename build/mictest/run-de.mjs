@@ -31,8 +31,10 @@ const whisperVersion = md5(code(readFileSync(join(stage, 'app/whisper.js'), 'utf
 let D; globalThis.LD = { data: (d) => (D = d) };
 new Function(readFileSync(join(stage, 'app/de/data.js'), 'utf8'))();
 const deskSrc = readFileSync(join(stage, 'app/de/desk.js'), 'utf8');
-const grab = (re) => deskSrc.match(re)[0];
-const helpers = [grab(/  const ART = .*\n/), grab(/  const norm = .*\n/), grab(/  const fold = .*\n/), grab(/  function lev\(a, b\) \{[\s\S]*?\n  \}\n/)].join('');
+// the profile's ART and fold, and the shared desk's norm and lev (alpha.js)
+const alphaSrc = readFileSync(join(stage, 'app/alpha.js'), 'utf8');
+const grab = (src, re) => src.match(re)[0];
+const helpers = [grab(deskSrc, /  const ART = .*\n/), grab(alphaSrc, /  const norm = .*\n/), grab(deskSrc, /  const fold = .*\n/), grab(alphaSrc, /  function lev\(a, b\) \{[\s\S]*?\n  \}\n/)].join('');
 const block = deskSrc.split('// SOUND-MATCH-START')[1].split('// SOUND-MATCH-END')[0];
 const J = new Function('W', 'FORMS', `${helpers}${block}; return { heardWord, closeWord, otherWord, shadowScore, wordChecks, wordRivals, fitsWord, klang, FIT, CLOSE, SENT };`)(D.words, D.forms);
 const byWord = new Map(D.words.map((w) => [w.w, w]));

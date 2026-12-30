@@ -8,6 +8,9 @@ What's new in each release of LanguageDesk. A release's notes on GitHub are its 
   your desk is open again when none was open.
 - The German desk's Formen tab no longer shows “Something went wrong” before you have learned any words.
 - The offline speaking check is about twice as fast: it now uses several of the PC's cores.
+- The German and Norwegian desks now run on one shared desk, which new languages will use too. The Norwegian desk
+  gains what the German one already had: starting above A1 it no longer shows "Sounds" as your level, the Today
+  panel counts the day's quick checks, and a word the quick checks found you didn't know says so.
 
 ## 0.3.8 (2026-12-29)
 
