@@ -7,7 +7,7 @@ Mic-free tests for LanguageDesk's speaking features (run on the Linux host, no V
   CURVE=1 node run.mjs tones      also print each pitch curve (semitones above 100 Hz)
 
 Each WAV becomes headless Chromium's microphone (--use-file-for-fake-audio-capture). The desk's own
-LD.recordPitch and LD.hear (offline Whisper, from build/whisper-extra) listen; classify() is read straight
+LD.recordPitch and LD.hear (offline Whisper, LanguageDesk/app/whisper.js) listen; classify() is read straight
 from app/zh/desk.js. Results go to last-run.json. Add cases to cases.json, then run make-audio.sh again
 (it only makes the missing ones).
 

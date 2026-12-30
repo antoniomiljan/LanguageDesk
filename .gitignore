@@ -1,7 +1,7 @@
 # downloaded sources and models (build scripts fetch or expect them; too big for git)
 data/dict/
-build/whisper-extra/LanguageDesk/app/models/
-build/whisper-extra/LanguageDesk/app/vendor/
+LanguageDesk/app/models/
+LanguageDesk/app/vendor/whisper/
 # generated word data (rebuilt by data/build-*.py) and stroke data
 LanguageDesk/app/*/data.js
 LanguageDesk/app/*/strokes-*.js

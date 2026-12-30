@@ -30,7 +30,6 @@ const md5 = (s) => createHash('md5').update(s).digest('hex').slice(0, 10);
 const stage = join(scratch, 'mictest-stage');
 rmSync(stage, { recursive: true, force: true });
 cpSync(join(kit, 'LanguageDesk'), stage, { recursive: true });
-cpSync(join(kit, 'build/whisper-extra/LanguageDesk'), stage, { recursive: true });
 if (BEFORE) {
   cpSync(join(here, 'core.js.before'), join(stage, 'app/core.js'));
   cpSync(join(here, 'zh-desk.js.before'), join(stage, 'app/zh/desk.js'));

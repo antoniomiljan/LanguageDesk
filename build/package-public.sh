@@ -47,7 +47,9 @@ for pack in $L/app/*/pack.ini; do
   zipdir "$stage/p" "LanguageDesk-$code.zip"
   packs+=("$code")
 done
-rm -rf "$stage/s" && mkdir -p "$stage/s" && cp -r build/whisper-extra/$L "$stage/s/"
+# the offline speaking check: whisper.js and the model and library it loads
+rm -rf "$stage/s" && mkdir -p "$stage/s/$L/app/vendor"
+cp -r $L/app/whisper.js $L/app/models "$stage/s/$L/app/" && cp -r $L/app/vendor/whisper "$stage/s/$L/app/vendor/"
 zipdir "$stage/s" LanguageDesk-speech.zip
 cp build/out/Setup.exe "$out/"
 

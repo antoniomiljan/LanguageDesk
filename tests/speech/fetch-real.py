@@ -81,7 +81,7 @@ def tones_of(word):
     return None if 5 in t else t
 
 
-T2S = json.load(open(os.path.join(HERE, '..', 'whisper-extra/LanguageDesk/app/models/t2s.json'), encoding='utf-8'))
+T2S = json.load(open(os.path.join(HERE, '../../LanguageDesk/app/models/t2s.json'), encoding='utf-8'))
 cases = {'tones': [], 'speech': []}
 
 # ---------- Chinese sentences from Tatoeba ----------

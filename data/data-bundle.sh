@@ -2,7 +2,7 @@
 # Packs the files a release needs that aren't in git into dist/LanguageDesk-data-<date>.tar.gz, and writes
 # data/data.txt (where it will be downloaded from, and its SHA-256) for data/fetch-data.sh and the release workflow:
 #   the word data and stroke data (LanguageDesk/app/*/data.js, strokes-*.js; data/build-data.sh makes them from data/dict/)
-#   the offline speech model and its scripts (build/whisper-extra/LanguageDesk/app/models, vendor)
+#   the offline speech model and its scripts (LanguageDesk/app/models, vendor/whisper)
 # and the sources that word data is made from (data/dict/) into LanguageDesk-sources-<date>.tar.gz, with
 # data/sources.txt for data/fetch-sources.sh, so anyone can rebuild the word data and get the same files.
 # Upload both as a GitHub release of their own (the command is printed), then commit data/data.txt and data/sources.txt.
@@ -14,7 +14,7 @@ tag=${TAG:-data-$(date -u +%Y-%m-%d)}
 file=LanguageDesk-data-${tag#data-}.tar.gz
 src=LanguageDesk-sources-${tag#data-}.tar.gz
 mkdir -p dist
-files=$(ls LanguageDesk/app/*/data.js LanguageDesk/app/*/strokes-*.js; echo build/whisper-extra/LanguageDesk/app/models build/whisper-extra/LanguageDesk/app/vendor)
+files=$(ls LanguageDesk/app/*/data.js LanguageDesk/app/*/strokes-*.js; echo LanguageDesk/app/models LanguageDesk/app/vendor/whisper)
 pack() {    # pack <tarball> <its .txt in data/> <files...>
   local out=$1 txt=$2 sha
   shift 2
