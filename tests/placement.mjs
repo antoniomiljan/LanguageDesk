@@ -10,6 +10,7 @@ import { app, browser, check, failed, sleep } from './browser.mjs';
 const EXPECT = {
   de: { 300: 'A1', 1500: 'B1', 4000: 'B2' },
   no: { 300: 'A1', 1500: 'B1', 4000: 'B2' },
+  es: { 300: 'A1', 1500: 'B1', 4000: 'B2' },
   zh: { 300: 'HSK 1', 1500: 'HSK 3', 4000: 'HSK 6' },
   ja: { 300: 'N5', 1500: 'N3', 4000: 'N2' },
 };

@@ -1,4 +1,4 @@
-// German speaking checks on recordings of real people (fetch-real-de.py).
+// German speaking checks on recordings of real people (fetch-real-alpha.py de).
 // Each recording is played into the microphone of the German desk in headless Chromium and offline Whisper
 // listens (LD.hear, as the desk calls it: the word as a hint on word cards, the sentence on sentence cards). What
 // Whisper heard is cached per recording, hint and whisper.js, so changing the judging re-runs in seconds.

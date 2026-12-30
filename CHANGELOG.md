@@ -4,6 +4,8 @@ Changes in each release. Each section is also the release's notes on GitHub.
 
 ## Unreleased
 
+- New: a Spanish desk, A1 to C1. The 8,000 most used words with el / la, verbs in four tenses, adjective
+  agreement, the sounds and the stress rules, and the offline speaking check.
 - The offline speaking check is about twice as fast, using several CPU cores.
 - German and Norwegian now share one desk. Norwegian gains what German already had: above A1 the level no longer
   shows as "Sounds", the Today panel counts the day's quick checks, and words a quick check found unknown are

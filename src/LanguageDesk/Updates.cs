@@ -58,7 +58,7 @@ static class Updates
     }
 }
 
-// Windows' voices for each pack's language (by the registry token: zhCN, nbNO, jaJP, deDE)
+// Windows' voices for each pack's language, by the registry token in its pack.ini (voice=nbNO)
 static class Voices
 {
     public static bool Missing(string code)

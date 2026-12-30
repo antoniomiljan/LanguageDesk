@@ -4,7 +4,7 @@
 # Takes about 5 minutes. Languages can be named: bash data/build-data.sh de ja
 set -e
 cd "$(dirname "$0")/.."
-langs=${*:-zh no de ja}
+langs=${*:-zh no de es ja}
 for l in $langs; do
   echo "== $l"
   if [ "$l" = ja ]; then

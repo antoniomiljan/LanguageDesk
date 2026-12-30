@@ -5,7 +5,9 @@ offline Whisper, LD.recordPitch for tones) and judges. No microphone or Windows 
 are third-party audio and are not in the repository; the fetch scripts download them into real/ and audio/.
 
 Rigs
-  run-de.mjs    German words and sentences, real speakers (fetch-real-de.py)
+  run-de.mjs    German words and sentences, real speakers (fetch-real-alpha.py de), and the sound-fit margins
+  run-alpha.mjs Spanish (and any alphabet desk) words and sentences, real speakers (fetch-real-alpha.py es),
+                judged by the desk's own listen and judge
   run-ja.mjs    Japanese words and sentences, real speakers (fetch-real-ja.py, fetch-words-ja.py, then prep-ja.py)
   run.mjs       Chinese tones and speech; synthetic voices (make-audio.sh, Piper) or SET=real (fetch-real.py)
   offline.mjs   Chinese tone analysis on decoded WAVs without a browser, for fast tracker experiments

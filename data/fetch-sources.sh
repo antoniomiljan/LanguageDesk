@@ -33,6 +33,27 @@ get() {    # get <file in data/dict> <url>: downloads to a temporary file first,
   curl -fsSL --retry 3 -o "$tmp/$1" "$2"
   mv "$tmp/$1" "data/dict/$1"
 }
+# kaikki <Language> <lang_code> <note>: a kaikki.org dump cut down to the entries in that language and the fields
+# data/alpha.py reads (the full dumps also hold other languages' entries and run past 1 GB)
+kaikki() {
+  echo "  kaikki-$1.jsonl.gz ($3)"
+  curl -fsSL --retry 3 "https://kaikki.org/dictionary/$1/kaikki.org-dictionary-$1.jsonl" | python3 -I -c '
+import gzip, json, sys
+out = gzip.GzipFile(sys.argv[1], "wb", 9, mtime=0)
+for line in sys.stdin:
+    d = json.loads(line)
+    if d.get("lang_code") != sys.argv[2]:
+        continue
+    keep = {k: d[k] for k in ("word", "pos") if k in d}
+    keep["senses"] = [{k: s[k] for k in ("glosses", "tags", "form_of", "alt_of") if k in s} for s in d.get("senses", [])]
+    keep["forms"] = [{"form": f.get("form", ""), "tags": f.get("tags", [])} for f in d.get("forms", [])]
+    keep["sounds"] = [{"ipa": s["ipa"]} for s in d.get("sounds", []) if s.get("ipa")][:2]
+    keep["head_templates"] = [{"args": t.get("args", {}), "expansion": t.get("expansion", "")} for t in d.get("head_templates", [])[:1]]
+    out.write((json.dumps(keep, ensure_ascii=False) + "\n").encode("utf-8"))
+out.close()
+' "$tmp/$2.jsonl.gz" "$2"
+  mv "$tmp/$2.jsonl.gz" "data/dict/kaikki-$1.jsonl.gz"
+}
 gh=https://raw.githubusercontent.com
 freq=$gh/hermitdave/FrequencyWords/master/content/2018
 tatoeba=https://downloads.tatoeba.org/exports/per_language
@@ -56,27 +77,16 @@ get nob_sentences.tsv.bz2 $tatoeba/nob/nob_sentences.tsv.bz2
 get nob-eng_links.tsv.bz2 $tatoeba/nob/nob-eng_links.tsv.bz2
 
 echo "German"
-# the whole German Wiktionary is over 1 GB: keep only the German entries and the fields build-de.py reads
-echo "  kaikki-German.jsonl.gz (1.1 GB download, kept: 33 MB)"
-curl -fsSL --retry 3 https://kaikki.org/dictionary/German/kaikki.org-dictionary-German.jsonl | python3 -I -c '
-import gzip, json, sys
-out = gzip.GzipFile(sys.argv[1], "wb", 9, mtime=0)
-for line in sys.stdin:
-    d = json.loads(line)
-    if d.get("lang_code") != "de":
-        continue
-    keep = {k: d[k] for k in ("word", "pos") if k in d}
-    keep["senses"] = [{k: s[k] for k in ("glosses", "tags", "form_of", "alt_of") if k in s} for s in d.get("senses", [])]
-    keep["forms"] = [{"form": f.get("form", ""), "tags": f.get("tags", [])} for f in d.get("forms", [])]
-    keep["sounds"] = [{"ipa": s["ipa"]} for s in d.get("sounds", []) if s.get("ipa")][:2]
-    keep["head_templates"] = [{"args": t.get("args", {}), "expansion": t.get("expansion", "")} for t in d.get("head_templates", [])[:1]]
-    out.write((json.dumps(keep, ensure_ascii=False) + "\n").encode("utf-8"))
-out.close()
-' "$tmp/de.jsonl.gz"
-mv "$tmp/de.jsonl.gz" data/dict/kaikki-German.jsonl.gz
+kaikki German de "1.1 GB download, kept: 33 MB"
 get de_50k.txt $freq/de/de_50k.txt
 get deu_sentences.tsv.bz2 $tatoeba/deu/deu_sentences.tsv.bz2
 get deu-eng_links.tsv.bz2 $tatoeba/deu/deu-eng_links.tsv.bz2
+
+echo "Spanish"
+kaikki Spanish es "1.1 GB download, kept: 29 MB"
+get es_50k.txt $freq/es/es_50k.txt
+get spa_sentences.tsv.bz2 $tatoeba/spa/spa_sentences.tsv.bz2
+get spa-eng_links.tsv.bz2 $tatoeba/spa/spa-eng_links.tsv.bz2
 
 echo "Japanese"
 for n in 5 4 3 2 1; do get ja-vocab-n$n.csv $gh/jamsinclair/open-anki-jlpt-decks/main/src/n$n.csv; done

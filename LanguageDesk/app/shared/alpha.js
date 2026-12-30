@@ -13,7 +13,7 @@
 'use strict';
 (() => {
   // shared with the profiles (and tests/speech/run-de.mjs reads these two lines)
-  const norm = (s) => s.toLowerCase().replace(/[.,!?;:"„“”«»]/g, '').replace(/\s+/g, ' ').trim();
+  const norm = (s) => s.toLowerCase().replace(/[.,!?;:"„“”«»¿¡]/g, '').replace(/\s+/g, ' ').trim();
   function lev(a, b) {
     const dp = Array.from({ length: b.length + 1 }, (_, j) => j);
     for (let i = 1; i <= a.length; i++) {
@@ -130,6 +130,7 @@
     const X = { W, FORMS, SEN, S, K, CODE, card, clear, done, feedback, typeIn, introduced, wc, distractors, currentLevel, checkAgainst,
       sentenceHTML, glossOnClick, norm, lev, esc, startCut: () => startCut(), levelIndex };
     const L = P.setup(X);
+    LD.speech = { listen: L.listen, judge: L.judge };   // for tests/speech/run-alpha.mjs
     X.headHTML = L.headHTML; X.head = L.head;
     LV = LD.levels({ key: P.id, W, labels: LEVELS, cuts: CUTS, show: (w) => w.w, say: (w) => LD.say(L.head(w)), learned: (i) => !!wc(i, 'listen'),
       card, done, check: L.levelCheck, distractors, onStart: () => { S.notes.welcome = 0; LD.save(); if (mode === 'study') run('study'); else refresh(); } });

@@ -21,7 +21,7 @@ provides what every desk uses: FSRS scheduling, the study day, speech synthesis 
 and the exercise widgets. Each language implements its method on top.
 
 Alphabetic languages share most of their method (sounds, words in frequency order, inflection drills, sentence
-building), so German and Norwegian are profiles of a common desk, `alpha.js`. A profile describes the language
+building), so German, Norwegian and Spanish are profiles of a common desk, `alpha.js`. A profile describes the language
 (sounds, articles, forms, speech judging) and the common desk provides the rest. Chinese and Japanese need a
 different method (tones, characters, readings) and are written directly on `core.js`; a common base for them is
 deferred until another language with similar needs is added.

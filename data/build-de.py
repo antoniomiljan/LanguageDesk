@@ -22,6 +22,7 @@ class German(Language):
     LEVELS = [(600, 'A1'), (1300, 'A2'), (2600, 'B1'), (5000, 'B2'), (8000, 'C1')]
     PER_WORD = 8          # enough variety without a 20 MB file
     MIX_TATOEBA = True
+    NOUN_CAPS = True
     BAD_TAGS = Language.BAD_TAGS | {'Austria', 'Switzerland', 'Swiss', 'Austrian', 'regional', 'Southern-Germany',
                                     'Northern-Germany', 'nonce-word'}
     SKIP_GLOSS = re.compile(r'^(alternative|obsolete|archaic|plural of|inflection of|abbreviation|initialism|synonym of|'

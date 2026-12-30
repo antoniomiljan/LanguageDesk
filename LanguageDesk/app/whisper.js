@@ -59,7 +59,7 @@ async function simplified(text) {
   return [...text].map((c) => map[c] || c).join('');
 }
 
-// samples: 16 kHz mono Float32Array; language: 'norwegian', 'chinese', 'japanese' or 'german'
+// samples: 16 kHz mono Float32Array; language: 'norwegian', 'chinese', 'japanese', 'german' or 'spanish'
 // hint: the expected answer, given to Whisper as "previous text" so a short word isn't guessed as English
 // check: texts to score against the recording too (see score below); the result then has .fit. Either a list, or
 // { texts, skip } where skip(text) says the written answer is already right, so the scoring can be left out.
@@ -68,7 +68,7 @@ export async function transcribe(samples, language, hint = '', check = []) {
   const p = await load();
   const tk = p.tokenizer, id = (t) => tk.convert_tokens_to_ids(t);
   const head = [...(hint ? [id('<|startofprev|>'), ...tk.encode(' ' + hint, { add_special_tokens: false })] : []),
-    id('<|startoftranscript|>'), id({ chinese: '<|zh|>', japanese: '<|ja|>', german: '<|de|>' }[language] || '<|no|>'), id('<|transcribe|>'), id('<|notimestamps|>')];
+    id('<|startoftranscript|>'), id({ chinese: '<|zh|>', japanese: '<|ja|>', german: '<|de|>', spanish: '<|es|>' }[language] || '<|no|>'), id('<|transcribe|>'), id('<|notimestamps|>')];
   let text, enc;
   const { input_features } = await p.processor(samples);
   if (hint) {

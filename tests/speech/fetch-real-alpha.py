@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-# German real-voice test set (real/cases-de.json + real/audio/*.wav), only for testing on this PC:
-#   words     — Lingua Libre on Wikimedia Commons, kept if they're in the desk's word list (A2–B2 first: a B1 learner's range)
+# Real-voice test set for an alphabet desk (real/cases-<lang>.json + real/audio/*.wav), only for testing on this PC:
+#   words     — Lingua Libre on Wikimedia Commons, kept if they're in the desk's word list (words 300–5,000: A2–B2)
 #   sentences — Tatoeba audio of sentences the desk has, a few per speaker
 # Speakers are split in two: "tune" (margins are chosen on these) and "hold" (they only confirm).
-# Wrong cases are made in run-de.mjs (another word, a word one letter away, another sentence, one word swapped).
+# Wrong cases are made by the rig (run-de.mjs, run-alpha.mjs): another word, a word one letter away, another
+# sentence, one word swapped. Tatoeba's sentences_with_audio.csv goes in real/ first.
+#   python3 fetch-real-alpha.py de|es
 import bz2, hashlib, json, os, random, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from collections import defaultdict
 
@@ -16,6 +18,10 @@ UA = {'User-Agent': 'languagedesk-mictest/0.1 (local testing script)'}
 random.seed(13)
 os.makedirs(AUDIO, exist_ok=True)
 PER_SPEAKER, SPEAKERS, SEN_SPEAKERS, PER_SEN_SPEAKER = 14, 18, 12, 6
+# Lingua Libre files are named LL-<Wikidata id of the language> (<ISO 639-3>)-<speaker>-<word>.wav
+LANGS = {'de': ('Q188', 'deu'), 'es': ('Q1321', 'spa')}
+LANG = sys.argv[1] if len(sys.argv) > 1 else 'de'
+QID, ISO = LANGS[LANG]
 
 
 def get(url, tries=10):
@@ -62,17 +68,17 @@ def half(spk):
 
 data = json.loads(subprocess.run(['node', '-e', '''
 global.LD={data:d=>console.log(JSON.stringify({w:d.words.map(w=>({w:w.w,i:w.i,pos:w.pos,g:w.g})),s:d.sentences.map(s=>s.n)}))};
-require(process.argv[1])''', os.path.join(APP, 'de/data.js')], capture_output=True, text=True, check=True, env={**os.environ}).stdout)
+require(process.argv[1])''', os.path.join(APP, f'{LANG}/data.js')], capture_output=True, text=True, check=True, env={**os.environ}).stdout)
 words = {w['w']: w for w in data['w']}
 desk_sentences = set(data['s'])
 cases = []
 
 # ---------- words: Lingua Libre ----------
-tf = os.path.join(REAL, 'deu-titles.txt')
+tf = os.path.join(REAL, f'{ISO}-titles.txt')
 if not os.path.exists(tf):
     titles, cont = [], {}
     while True:
-        p = dict(action='query', list='categorymembers', cmtitle='Category:Lingua Libre pronunciation-deu', cmtype='file',
+        p = dict(action='query', list='categorymembers', cmtitle=f'Category:Lingua Libre pronunciation-{ISO}', cmtype='file',
                  cmlimit=500, format='json', **cont)
         r = json.loads(get('https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode(p)))
         titles += [m['title'] for m in r['query']['categorymembers']]
@@ -85,7 +91,7 @@ if not os.path.exists(tf):
 titles = open(tf, encoding='utf-8').read().split('\n')
 by_speaker = defaultdict(list)
 for t in titles:
-    m = re.match(r'File:LL-Q188 \(deu\)-(.+)-([^-]+)\.wav$', t)
+    m = re.match(rf'File:LL-{QID} \({ISO}\)-(.+)-([^-]+)\.wav$', t)
     if m and m.group(2) in words and 300 <= words[m.group(2)]['i'] < 5000:
         by_speaker[m.group(1)].append((t, m.group(2)))
 spk = sorted(by_speaker, key=lambda s: -len(by_speaker[s]))
@@ -94,35 +100,35 @@ for s in [x for x in spk if len(by_speaker[x]) >= 6][:SPEAKERS]:
     items = by_speaker[s]
     random.shuffle(items)
     for t, word in items[:PER_SPEAKER]:
-        name = 'llde-' + re.sub(r'\W', '_', s) + '-' + hashlib.md5(word.encode()).hexdigest()[:8]
+        name = f'll{LANG}-' + re.sub(r'\W', '_', s) + '-' + hashlib.md5(word.encode()).hexdigest()[:8]
         try:
             fetch(commons_url(t), name, '.wav')
         except Exception as e:
             print('skip', t, e, file=sys.stderr); continue
-        cases.append({'file': name, 'lang': 'de', 'say': word, 'speaker': s, 'target': word, 'expect': True, 'set': half(s)})
-    print('de words', s, half(s), min(PER_SPEAKER, len(items)), flush=True)
+        cases.append({'file': name, 'lang': LANG, 'say': word, 'speaker': s, 'target': word, 'expect': True, 'set': half(s)})
+    print(LANG, 'words', s, half(s), min(PER_SPEAKER, len(items)), flush=True)
 
 # ---------- sentences: Tatoeba ----------
-deu = {}
-for line in bz2.open(os.path.join(DICT, 'deu_sentences.tsv.bz2'), 'rt', encoding='utf-8'):
+mine = {}
+for line in bz2.open(os.path.join(DICT, f'{ISO}_sentences.tsv.bz2'), 'rt', encoding='utf-8'):
     i, _, t = line.rstrip('\n').split('\t', 2)
     if t.strip() in desk_sentences and 3 <= len(t.split()) <= 9:
-        deu[i] = t.strip()
+        mine[i] = t.strip()
 rows = defaultdict(list)
 for line in open(os.path.join(REAL, 'sentences_with_audio.csv'), encoding='utf-8'):
     sid, aid, s, *_ = line.rstrip('\n').split('\t') + ['', '']
-    if sid in deu and s:
-        rows[s].append((aid, deu[sid]))
+    if sid in mine and s:
+        rows[s].append((aid, mine[sid]))
 for s, items in sorted(rows.items(), key=lambda x: -len(x[1]))[:SEN_SPEAKERS]:
     random.shuffle(items)
     for aid, text in items[:PER_SEN_SPEAKER]:
-        name = 'ttde-' + aid
+        name = f'tt{LANG}-' + aid
         try:
             fetch(f'https://tatoeba.org/audio/download/{aid}', name, '.mp3')
         except Exception as e:
             print('skip', aid, e, file=sys.stderr); continue
-        cases.append({'file': name, 'lang': 'de', 'say': text, 'speaker': s, 'target': text, 'sentence': True, 'expect': True, 'set': half(s)})
-    print('de sentences', s, half(s), min(PER_SEN_SPEAKER, len(items)), flush=True)
+        cases.append({'file': name, 'lang': LANG, 'say': text, 'speaker': s, 'target': text, 'sentence': True, 'expect': True, 'set': half(s)})
+    print(LANG, 'sentences', s, half(s), min(PER_SEN_SPEAKER, len(items)), flush=True)
 
-json.dump(cases, open(os.path.join(REAL, 'cases-de.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+json.dump(cases, open(os.path.join(REAL, f'cases-{LANG}.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print(len(cases), 'recordings:', sum(not c.get('sentence') for c in cases), 'words,', sum(bool(c.get('sentence')) for c in cases), 'sentences')

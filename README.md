@@ -24,6 +24,7 @@ desktop. Everything runs on your PC, including the check of your pronunciation.
 | Chinese | HSK 3.0, about 10,800 words; the four tones with your own pitch drawn over the target, pinyin, writing characters stroke by stroke |
 | Norwegian (Bokmål) | the 8,000 most used words, A1 to C1; en / ei / et, word forms, word melody |
 | German | the 8,000 most used words, A1 to C1; der / die / das, plurals, cases, verb forms |
+| Spanish | the 8,000 most used words, A1 to C1; el / la, verbs in four tenses, adjective agreement |
 | Japanese | JLPT N5 to N1, about 8,000 words; kana, kanji, writing |
 
 Each language is its own small download: Setup installs only the ones you pick.

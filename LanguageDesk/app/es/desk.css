@@ -1,0 +1,9 @@
+/* Spanish desk. Gender colours: el (masculine) blue, la (feminine) rose, el/la (either) green. */
+/* palette: warm terracotta glass, saffron accent, olive green */
+body.es {
+  --tint: 40, 24, 20; --glass2: rgba(236, 200, 150, .07); --line: rgba(236, 200, 150, .16);
+  --ink: #f6f1ec; --dim: #c4b8ad;
+  --accent: #f2c14e; --accent2: #b8c98a;
+  --gm: #8fbcff; --gf: #f2a0b8; --gn: #8fd6a4;
+  --serif: "Georgia", "Cambria", serif;
+}

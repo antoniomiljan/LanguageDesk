@@ -34,6 +34,7 @@ class Language:
     LEVELS = []                 # [(first index after the band, label)], the last cut equal to KEEP
     PER_WORD = None             # sentences kept per rarest word; None keeps all
     MIX_TATOEBA = False         # count frequency from subtitles and Tatoeba (case-aware), else subtitles alone
+    NOUN_CAPS = False           # nouns are capitalized, so Tatoeba's capitals tell a noun from another word
     POS = {'noun', 'verb', 'adj', 'adv', 'prep', 'pron', 'conj', 'num', 'intj', 'particle', 'det', 'article'}
     FUNCTION = {'adv', 'prep', 'pron', 'conj', 'det', 'intj', 'particle'}
     PRIORITY = ['verb', 'noun', 'pron', 'det', 'prep', 'conj', 'adj', 'adv', 'intj', 'num', 'particle']
@@ -68,6 +69,15 @@ class Language:
 
     def prune(self, lemmas):
         """removes lemmas after reading (entries that only duplicate another)"""
+
+    def head_start(self, key):
+        """share of a shared form's count given up front to the lemma spelled that way (key = (word, pos)); function
+        words get more, having no other forms to show their frequency"""
+        return 0.5 if key[1] in self.FUNCTION else 0.1
+
+    def lead(self, keys, count, lemmas):
+        """the parts of speech of one spelling, the one that leads its card first"""
+        return sorted(keys, key=lambda k: (-count[k], self.PRIORITY.index(k[1])))
 
     def adjust(self, e, n):
         """the frequency count of lemma e, after counting"""
@@ -179,9 +189,9 @@ def read_tatoeba(P):
 
 def spread(P, table, src, case_aware, mid=None):
     """frequency per lemma from form counts: a form shared by several lemmas is split by how much each is used
-    through its other forms, plus a head start for the lemma spelled that way (bigger for function words, which
-    have no other forms). case_aware: forms are compared ignoring case, and a lower-case form shared by a noun and
-    another word is split by how often Tatoeba capitalizes it mid-sentence (essen / das Essen)."""
+    through its other forms, plus a head start for the lemma spelled that way (P.head_start). case_aware: forms
+    are compared ignoring case; with P.NOUN_CAPS a lower-case form shared by a noun and another word is split by
+    how often Tatoeba capitalizes it mid-sentence (essen / das Essen)."""
     base = Counter()
     for form, n in src.items():
         keys = table.get(form)
@@ -197,13 +207,13 @@ def spread(P, table, src, case_aware, mid=None):
             continue
         if case_aware:
             keys = sorted(keys)    # set order varies between runs; sorted, the float sums are reproducible
-            weight = {k: base[k] + (n * (0.5 if k[1] in P.FUNCTION else 0.1) if k[0].lower() == form.lower() else 0) + 1 for k in keys}
-            if form.islower() and {k[1] == 'noun' for k in keys} == {True, False}:
+            weight = {k: base[k] + (n * P.head_start(k) if k[0].lower() == form.lower() else 0) + 1 for k in keys}
+            if P.NOUN_CAPS and form.islower() and {k[1] == 'noun' for k in keys} == {True, False}:
                 cap, low = mid[form[:1].upper() + form[1:]], mid[form]
                 c = (cap + 0.1) / (cap + low + 0.2)
                 weight = {k: w * (c if k[1] == 'noun' else 1 - c) for k, w in weight.items()}
         else:
-            weight = {k: base[k] + (n * (0.5 if k[1] in P.FUNCTION else 0.1) if k[0] == form else 0) + 1 for k in keys}
+            weight = {k: base[k] + (n * P.head_start(k) if k[0] == form else 0) + 1 for k in keys}
         total = sum(weight.values())
         for k in keys:
             out[k] += n * weight[k] / total
@@ -255,7 +265,7 @@ def build(P):
         by_word[k[0]].append(k)
     cards = []
     for word, keys in by_word.items():
-        keys.sort(key=lambda k: (-count[k], P.PRIORITY.index(k[1])))
+        keys = P.lead(keys, count, lemmas)
         lead = lemmas[keys[0]]
         others = [lemmas[k] for k in keys[1:] if count[k] > count[keys[0]] * 0.25 and k[1] != keys[0][1]][:2]
         cards.append((sum(count[k] for k in keys), lead, others))

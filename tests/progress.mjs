@@ -21,7 +21,7 @@ const put = async (lang, obj) => {
 const card = (n) => ({ s: n, d: 5, reps: n, lapses: 0, step: -1, last: 1, due: 9e15, first: 1 });
 const check = (lang, what, ok, info) => report(`${lang}: ${what}`, ok, info);
 
-for (const lang of ['zh', 'no', 'de', 'ja']) {
+for (const lang of ['zh', 'no', 'de', 'es', 'ja']) {
   await open(lang);
   // word keys as core.js makes them, and a few places spread over the list
   const W = await ev(`LD.DATA.words.map((w) => w.w != null ? w.w : w.s + '|' + (w.p != null ? w.p : w.r))`);
