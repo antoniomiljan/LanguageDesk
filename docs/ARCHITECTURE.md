@@ -27,8 +27,10 @@ different method (tones, characters, readings) and are written directly on `core
 deferred until another language with similar needs is added.
 
 Word lists are generated data. `data/` builds them reproducibly from open sources pinned by checksum (Wiktionary,
-Tatoeba, CC-CEDICT, frequency lists). They are not in git because they are large and reproducible; the same
-applies to the offline speech model. Both are distributed as a release asset pinned in `data/data.txt`.
+Tatoeba, CC-CEDICT, frequency lists). As on the desk side, alphabetic languages share one pipeline
+(`data/alpha.py`), with each language a profile in `data/build-<code>.py`. Word lists are not in git because they
+are large and reproducible; the same applies to the offline speech model. Both are distributed as a release asset
+pinned in `data/data.txt`.
 
 A desk page has no channel to the program. It receives only its URL, with two query parameters: `whisper=1` when
 the offline speech check is installed, and `wall=` for the background picture. Desks therefore run in any browser,
