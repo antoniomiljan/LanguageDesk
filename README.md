@@ -68,9 +68,9 @@ off), and Microsoft's online speech recognition, but only if you switch to it in
 
 ## Code signing policy
 
-Releases are to be signed with free code signing from [SignPath.io](https://about.signpath.io), with a certificate
-by [SignPath Foundation](https://signpath.org); the application is pending, and until it's approved the programs
-are unsigned. Only `LanguageDesk.exe`, `LanguageDesk.dll` and `Setup.exe`, built from this repository by
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). The application is pending; until it's approved, the programs are
+unsigned. Only `LanguageDesk.exe`, `LanguageDesk.dll` and `Setup.exe`, built from this repository by
 [GitHub Actions](.github/workflows/release.yml), are signed, and each release's signing is approved by hand.
 
 - Committers and reviewers: [antoniomiljan](https://github.com/antoniomiljan)
