@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -138,7 +139,7 @@ namespace LanguageDeskSetup
         // ---------- install or update ----------
         public async Task Install(string dir, ICollection<string> packs, bool speech, bool startup)
         {
-            WasRunning = false;     // a second try in the same window, after a failed one that had started it again
+            WasRunning = DeskWasOpen = LeftRunning = false;     // a second try in the same window, after a failed one that had started it again
             var parts = new List<Part> { Manifest.Core, Manifest.Runtime };
             parts.AddRange(Manifest.Packs.Where(p => packs.Contains(p.Code)));
             if (speech && Manifest.Speech != null)
@@ -170,7 +171,15 @@ namespace LanguageDeskSetup
                 }
 
                 Progress("Installing…", 0.92);
-                WasRunning = QuitRunning(dir);
+                var dropped = state.Parts.Where(o => !parts.Any(p => p.Code == o.Code) && o.Code != "setup").ToList();
+                // with no files to unpack or delete, only Setup.exe, the shortcut and the registry change: it can keep running
+                if (todo.Count > 0 || dropped.Count > 0 || legacy)
+                {
+                    WasRunning = QuitRunning(dir);
+                    DeskWasOpen = WasRunning && ResumeDesk() is var d && d != "" && d != "none";
+                }
+                else
+                    LeftRunning = IsRunning(dir);
                 Directory.CreateDirectory(dir);
                 foreach (var p in todo)
                 {
@@ -185,7 +194,7 @@ namespace LanguageDeskSetup
                     state.Parts.Add(new InstalledPart { Code = p.Code, Sha256 = p.Sha256, Files = files });
                 }
                 // parts that were unticked
-                foreach (var old in state.Parts.Where(o => !parts.Any(p => p.Code == o.Code) && o.Code != "setup").ToList())
+                foreach (var old in dropped)
                 {
                     foreach (var f in old.Files)
                         Delete(dir, f);
@@ -302,9 +311,7 @@ namespace LanguageDeskSetup
         public static bool QuitRunning(string dir)
         {
             var exe = Path.Combine(dir, "LanguageDesk.exe");
-            var root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
-            bool Ours(Process p) { try { return p.MainModule.FileName.StartsWith(root, StringComparison.OrdinalIgnoreCase); } catch { return false; } }
-            var running = Process.GetProcessesByName("LanguageDesk").Any(Ours);
+            var running = IsRunning(dir);
             if (File.Exists(exe))
                 try
                 {
@@ -315,7 +322,7 @@ namespace LanguageDeskSetup
             foreach (var p in Process.GetProcessesByName("LanguageDesk"))
                 try
                 {
-                    if (Ours(p))
+                    if (Ours(dir, p))
                     {
                         p.Kill();
                         p.WaitForExit(5000);
@@ -325,8 +332,31 @@ namespace LanguageDeskSetup
             return running;
         }
 
+        static bool Ours(string dir, Process p)
+        {
+            var root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
+            try { return p.MainModule.FileName.StartsWith(root, StringComparison.OrdinalIgnoreCase); } catch { return false; }
+        }
+
+        static bool IsRunning(string dir) => Process.GetProcessesByName("LanguageDesk").Any(p => Ours(dir, p));
+
         // True when Install closed a running LanguageDesk; StartAgain then brings it back
         public bool WasRunning { get; private set; }
+        // ...and it had a desk open, which /sync reopens
+        public bool DeskWasOpen { get; private set; }
+        // Nothing needed closing, and it was running all along
+        public bool LeftRunning { get; private set; }
+
+        // LanguageDesk writes the open desk (or "none") to settings.ini as it quits for Setup
+        static string ResumeDesk()
+        {
+            var buf = new StringBuilder(64);
+            GetPrivateProfileString("desk", "resume", "", buf, buf.Capacity, Path.Combine(DataDir, "settings.ini"));
+            return buf.ToString();
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        static extern uint GetPrivateProfileString(string section, string key, string fallback, StringBuilder result, int size, string file);
 
         // /sync: it reopens the desk that was open when it was asked to quit, and starts without its "is running" note
         public static void StartAgain(string dir)

@@ -149,8 +149,11 @@ namespace LanguageDeskSetup
             if (installer.WasRunning)
             {
                 Installer.StartAgain(dir);
-                MessageBox.Show(this, $"{done}.\n\nIt's open again, with the desk you had.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                var again = installer.DeskWasOpen ? "It's open again, with the desk you had." : "It's running again in the tray; press Win+Alt+P to choose a desk.";
+                MessageBox.Show(this, $"{done}.\n\n{again}", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
+            else if (installer.LeftRunning)
+                MessageBox.Show(this, $"{done}.\n\nIt's still running in the tray; nothing needed closing.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             else if (MessageBox.Show(this, $"{done}.\n\nOpen it now? It waits in the tray; press Win+Alt+P to choose a desk.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                 Process.Start(new ProcessStartInfo(Path.Combine(dir, "LanguageDesk.exe")) { WorkingDirectory = dir, UseShellExecute = true });
             Close();

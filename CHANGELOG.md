@@ -2,6 +2,11 @@
 
 What's new in each release of LanguageDesk. A release's notes on GitHub are its section here.
 
+## Unreleased
+
+- Setup leaves LanguageDesk running when an update finds nothing to change, and after an update it no longer says
+  your desk is open again when none was open.
+
 ## 0.3.8 (2026-12-29)
 
 The first public release.
