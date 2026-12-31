@@ -10,6 +10,8 @@ Changes in each release. Each section is also the release's notes on GitHub.
   listening and dictation, reading, and handwriting in Chinese and Japanese. The tabs still offer every kind.
 - New: a limit on reviews a day (Settings, 200 to start with). After a break the backlog comes back a day's worth
   at a time, most overdue first, instead of all at once; words still being learned are never held back.
+- New: text size (100 to 150%) and high contrast in Settings. A large text size on a smaller screen moves the side
+  columns under the study area, as a small screen does.
 - New: a Spanish desk, A1 to C1. The 8,000 most used words with el / la, verbs in four tenses, adjective
   agreement, the sounds and the stress rules, and the offline speaking check.
 - The offline speaking check is about twice as fast, using several CPU cores.

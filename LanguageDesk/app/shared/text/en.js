@@ -96,6 +96,8 @@ LD.text({
   'ui.set.newPerDay': 'New items per day',
   'ui.set.sound': 'Sound',
   'ui.set.reviewsPerDay': 'Most reviews a day (0: no limit)',
+  'ui.set.zoom': 'Text size',
+  'ui.set.contrast': 'High contrast',
   'ui.set.practice': 'Practice in Learn',
   'ui.set.mic': 'Speaking (microphone)',
   'ui.set.practice.listen': 'Listening and dictation',

@@ -50,7 +50,7 @@ const LD = (() => {
   let lang = '', S = null;
   const defaults = () => ({
     v: 1, cards: {}, days: {}, notes: {}, created: Date.now(),
-    settings: { goal: 30, newPerDay: 8, reviewsPerDay: 200, sound: true, rate: 1, voicePick: '', mic: true, off: [], check: hasWhisper ? 'whisper' : 'self', glass: 0.42, log: false },
+    settings: { goal: 30, newPerDay: 8, reviewsPerDay: 200, sound: true, rate: 1, voicePick: '', mic: true, off: [], check: hasWhisper ? 'whisper' : 'self', glass: 0.42, zoom: 1, contrast: false, log: false },
   });
   function load(l) {
     lang = l;
@@ -527,15 +527,18 @@ const LD = (() => {
     );
     document.title = title;
     applyGlass();
+    applyLook();
     // Fullscreen on a monitor with a taskbar: keep the panels out from under it (the gap still shows the wallpaper)
     const fit = () => {
       // the window fills its monitor, so its position is the monitor's origin (Chromium has no screen.left/top)
       const full = innerHeight >= screen.height - 2, sc = screen;
       const top = full ? Math.max(0, (sc.availTop || 0) - screenY) : 0, left = full ? Math.max(0, (sc.availLeft || 0) - screenX) : 0;
       const bottom = full ? Math.max(0, sc.height - sc.availHeight - top) : 0, right = full ? Math.max(0, sc.width - sc.availWidth - left) : 0;
-      document.body.style.padding = `${18 + top}px ${18 + right}px ${18 + bottom}px ${18 + left}px`;
+      const z = S.settings.zoom || 1, px = (n) => `${Math.round((18 + n) / z)}px`;   // the body is zoomed, the taskbar isn't
+      document.body.style.padding = `${px(top)} ${px(right)} ${px(bottom)} ${px(left)}`;
+      document.body.classList.toggle('narrow', innerWidth / z < 1300);
     };
-    fit(); addEventListener('resize', fit);
+    fit(); addEventListener('resize', fit); fitLayout = fit;
     (modes || []).forEach((m) => tabs.append(h('button', { 'data-mode': m.id, title: m.hint || '', onclick: () => emit('mode', m.id) }, m.label, m.en ? h('small', {}, m.en) : '')));
     const tick = () => {
       const d = new Date();
@@ -546,9 +549,20 @@ const LD = (() => {
   }
   // How much of the wallpaper shows through the panels: 0.15 = mostly wallpaper, 0.8 = nearly solid
   function applyGlass() {
-    const a = S.settings.glass;
+    const a = S.settings.contrast ? 0.95 : S.settings.glass;
     document.body.style.setProperty('--ga', a);
     document.body.style.setProperty('--blur', `${Math.round(2 + a * 18)}px`);
+  }
+  // Text size zooms the whole page, so the layout keeps its proportions; below 1300 px of zoomed width the side
+  // columns go under the study area as on a small screen.
+  let fitLayout = () => {};
+  function applyLook() {
+    const z = S.settings.zoom || 1;
+    document.documentElement.style.zoom = z === 1 ? '' : String(z);
+    document.documentElement.style.setProperty('--zoom', z);
+    document.body.classList.toggle('contrast', !!S.settings.contrast);
+    applyGlass();
+    fitLayout();
   }
   function setMode(id) { ui.tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === id)); }
   function hud({ due, levelText, levelPct }) {
@@ -762,6 +776,9 @@ const LD = (() => {
         h('option', { value: 'cloud', selected: st.check === 'cloud' }, t('ui.set.checkCloud')))),
       h('label', {}, t('ui.set.glass'), h('input', { type: 'range', min: 0.15, max: 0.8, step: 0.05, value: 0.95 - st.glass,
         oninput: (e) => { st.glass = Math.round((0.95 - +e.target.value) * 100) / 100; applyGlass(); save(); } })),
+      h('label', {}, t('ui.set.zoom'), h('select', { onchange: (e) => { st.zoom = +e.target.value; applyLook(); save(); } },
+        [1, 1.15, 1.3, 1.5].map((z) => h('option', { value: z, selected: (st.zoom || 1) === z }, `${Math.round(z * 100)}%`)))),
+      h('label', {}, t('ui.set.contrast'), h('input', { type: 'checkbox', checked: st.contrast, onchange: (e) => { st.contrast = e.target.checked; applyLook(); save(); } })),
       h('label', {}, t('ui.set.rate'), h('input', { type: 'range', min: 0.6, max: 1.3, step: 0.05, value: st.rate, onchange: (e) => (st.rate = +e.target.value) })),
       h('label', {}, t('ui.set.voice'), h('select', { onchange: (e) => { st.voicePick = e.target.value; say(langOf(speechCode).hello, { force: true }); } },
         vs.length ? vs.map((v) => h('option', { value: v.name, selected: v.name === (st.voicePick || vs[0].name) }, v.name.replace(/^Microsoft /, ''))) : h('option', {}, t('ui.set.noVoice')))),

@@ -150,14 +150,18 @@ dialog.settings select { max-width: 250px; }
 .filebtn { border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer; margin: 0 !important; }
 .filebtn input { display: none; }
 
-/* small screens / zoomed: drop the side columns under the study area */
-@media (max-width: 1300px) {
-  main { grid-template-columns: 1fr; overflow-y: auto; }
-  main > .center { order: -1; min-height: calc(100vh - 150px); }   /* stacked on a small screen: the card first, panels below */
-  .heat { max-width: 440px; }
-  aside.panel { overflow: visible; }
-  .prompt { font-size: 52px; }
-}
+/* small screens or a large text size (core.js sets .narrow below 1300 px of zoomed width): the side columns go
+   under the study area, the card first */
+body.narrow main { grid-template-columns: 1fr; overflow-y: auto; }
+body.narrow main > .center { order: -1; min-height: calc(100vh / var(--zoom, 1) - 150px); }
+body.narrow .heat { max-width: 440px; }
+body.narrow aside.panel { overflow: visible; }
+body.narrow .prompt { font-size: 52px; }
+
+/* high contrast: secondary text in the main text colour, panels nearly solid in the desk's own tint, firm lines.
+   :root raises it above the desk palettes, which set the same variables on body.<desk>. */
+:root body.contrast { --dim: var(--ink); --line: color-mix(in srgb, var(--ink) 45%, transparent); --glass2: color-mix(in srgb, var(--ink) 10%, transparent); text-shadow: none; }
+:root body.contrast :is(.step.locked, .glist details.locked summary, kbd, nav.modes button small) { opacity: .85; }
 
 /* first day: pick a level or take the test (levels.js) */
 .levelpick { display: grid; gap: 8px; margin-top: 18px; }
