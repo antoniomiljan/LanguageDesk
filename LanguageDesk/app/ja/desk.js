@@ -624,7 +624,7 @@
     return shuffle([it, ...out]);
   }
   const sameSound = (it) => KANA.some((x) => x !== it && x.script === it.script && x.r[0] === it.r[0]);
-  async function kanaLesson(it) {
+  async function kanaLesson(it, { again = false } = {}) {
     const c = card(h('div', { class: 'kind' }, `${LD.t('ja.kana.new')} · ${scriptName(it)}`), kanaPrompt(it),
       h('div', { class: 'sub' }, h('span', { class: 'reading' }, kanaSound(it)), ' ', it.kind === 'mark' ? '' : LD.speakBtn(it.k)),
       h('div', { class: 'meaning' }, kanaHint(it)), it.note ? h('div', { class: 'sub' }, it.note) : null,
@@ -632,11 +632,16 @@
     if (it.kind !== 'mark') LD.say(it.k, { force: true });
     await LD.next(c, { label: LD.t('desk.gotIt') });
     clear();
-    await kanaTask(it, { first: true });
+    // from the chart: a kana already met, or a learner not taking the course, gets a question that leaves the
+    // schedule alone; on the course, a kana not met yet is learned as usual
+    await kanaTask(it, { first: true, practice: again && (kanaMet(it) || !kanaOn()) });
   }
   // practice: extra rounds on kana that aren't due, which leave their schedule alone
+  // no peeking: the kana chart hides its readings while a kana question waits for its answer
+  const asking = (on) => document.body.classList.toggle('kanaq', on);
   async function kanaTask(it, { first = false, practice = false } = {}) {
     const lv = LD.level(kanaCard(it.k));
+    asking(true);
     const kind = h('div', { class: 'kind' }, `${scriptName(it)} · ${LD.t(practice ? 'ja.kana.practice' : first ? 'ja.kana.check' : 'ja.kana.review')}`);
     let c, r;
     if (it.kind === 'mark') {
@@ -657,6 +662,7 @@
       c = card(kind, h('div', { class: 'prompt jabig' }, it.k), h('div', { class: 'sub' }, LD.t('ja.kana.typeSound')));
       r = await LD.typeIn(c, { placeholder: LD.t('ja.kana.typePlaceholder'), check: (g) => ({ ok: it.r.includes(g.toLowerCase().replace(/\s+/g, '').replace(/^n'$/, 'n')) }) });
     }
+    asking(false);
     if (!practice) LD.grade(`kana:${it.k}`, LD.gradeOf(r, { fast: 2500, slow: 8000 }));
     done(r.ok);
     c.append(feedback(r, `<span class="big">${it.k}</span> ${esc(kanaSound(it))}${r.ok ? '' : `<br>${esc(kanaHint(it))}`}`));
@@ -673,7 +679,9 @@
   }
   async function kanaWordTask(w) {
     const c = card(h('div', { class: 'kind' }, LD.t('ja.kana.readWord')), h('div', { class: 'prompt jabig' }, written(w)), h('div', { class: 'sub' }, LD.t('ja.kana.readWordHow')));
+    asking(true);
     const r = await LD.typeIn(c, { placeholder: LD.t('ja.kana.typePlaceholder'), check: (g) => checkReading(g, w), lang: 'ja' });
+    asking(false);
     if (r.ok) S.notes.kanaWords[w.i] = Date.now();
     done(r.ok);
     c.append(feedback(r, `<span class="big">${esc(written(w))}</span> ${esc(toRomaji(w.r))} · ${esc(w.m.slice(0, 2).join('; '))}${r.message ? `<br>${esc(r.message)}` : ''}`));
@@ -748,7 +756,9 @@
   let practiceTurn = 0;
   let studyN = 0;
   const KIND = new Map([[readingTask, 'read'], [listeningTask, 'listen'], [shadowTask, 'speak']]);
+  let relearn = null;     // a kana clicked in the chart
   function nextStudy() {
+    if (relearn) { const it = relearn; relearn = null; return () => kanaLesson(it, { again: true }); }
     if (kanaAsk()) return kanaSetupTask;
     if (LV.needsSetup()) return LV.setupTask;
     const due = LD.dueCards().filter((id) => !id.endsWith(':write') || LD.practice('write'));
@@ -797,6 +807,7 @@
   async function run(m) {
     const my = ++gen;
     mode = m; LD.setMode(m);
+    asking(false);
     while (my === gen) {
       clear();
       const task = nextFor(m);
@@ -819,8 +830,31 @@
     }
     renderLeft(); renderRight();
   }
-  const KANA_ROWS = ['あいうえお', 'かきくけこ', 'さしすせそ', 'たちつてと', 'なにぬねの', 'はひふへほ', 'まみむめも', 'や ゆ よ', 'らりるれろ', 'わ を ん',
-    'がぎぐげご', 'ざじずぜぞ', 'だぢづでど', 'ばびぶべぼ', 'ぱぴぷぺぽ'];
+  // The chart, in gojūon order: one row per consonant, the い / う / お gaps of the や and わ rows kept
+  let chartScript = 'h';
+  const GAPS = { y: [0, null, 1, null, 2], w: [0, null, 1, null, 2] };
+  function kanaChart() {
+    const course = kanaOn() || KANA.some(kanaMet);
+    const cell = (it) => {
+      if (!it) return h('span');
+      const lv = course ? (kanaMet(it) ? Math.max(1, LD.level(kanaCard(it.k))) : 0) : 'x';
+      const other = it.kind === 'mark' ? '' : chartScript === 'h' ? kata(it.k) : hira(it.k);
+      return h('button', { class: `kc l${lv}`, title: other, onclick: () => { relearn = it; run('study'); } }, h('b', {}, it.k), h('small', {}, kanaSound(it).replace(/ .*/, '…')));
+    };
+    const rows = LD.kana.rows.filter((r) => r.script === chartScript);
+    const grid = (list, n) => h('div', { class: `krow k${n}` }, list.map(cell));
+    const out = [];
+    for (const r of rows) {
+      const key = r.id.replace(/^K/, '').toLowerCase();
+      if (r.kind === 'basic' && GAPS[key] && r.items.length === 3) out.push(grid(GAPS[key].map((j) => (j == null ? null : KANA_BY[r.items[j][0]])), 5));
+      else if (r.kind === 'blend') for (let i = 0; i < r.items.length; i += 3) out.push(grid(r.items.slice(i, i + 3).map((x) => KANA_BY[x[0]]), 3));
+      else if (r.kind === 'mark') out.push(grid(r.items.map((x) => KANA_BY[x[0]]), 3));
+      else out.push(grid(r.items.map((x) => KANA_BY[x[0]]), 5));
+    }
+    const pick = (sc) => h('button', { class: chartScript === sc ? 'on' : '', onclick: () => { chartScript = sc; renderLeft(); } }, LD.t(sc === 'h' ? 'ja.kana.hira' : 'ja.kana.kata'));
+    return LD.section(LD.t('ja.tab.kana'), h('div', { class: 'subtabs small' }, pick('h'), pick('k')), h('p', { class: 'dim small' }, LD.t(course ? 'ja.kanaHowCourse' : 'ja.kanaHow')),
+      h('div', { class: 'kana' }, out));
+  }
   function renderLeft() {
     const L = ui.left; L.innerHTML = '';
     L.append(h('div', { class: 'subtabs' }, [['path', LD.t('desk.tab.path')], ['kanji', LD.t('ja.mode.kanji')], ['kana', LD.t('ja.tab.kana')], ['words', LD.t('desk.tab.words')]]
@@ -855,8 +889,7 @@
           return h('button', { class: `kg l${kanjiMet(c) ? lv : 0}`, title: K[c].m.join(', '), onclick: () => showKanji(c) }, c);
         }))));
     } else if (leftTab === 'kana') {
-      L.append(LD.section(LD.t('ja.tab.kana'), h('p', { class: 'dim small' }, LD.t('ja.kanaHow')),
-        h('div', { class: 'kana' }, KANA_ROWS.map((row) => h('div', { class: 'krow' }, [...row].map((ch) => (ch === ' ' ? h('span') : h('button', { title: kata(ch), onclick: () => LD.say(ch, { force: true }) }, ch))))))));
+      L.append(kanaChart());
     } else {
       const recent = Object.entries(S.cards).filter(([id]) => /^w:\d+:listen$/.test(id)).sort((a, b) => b[1].first - a[1].first).slice(0, 60);
       L.append(LD.section(LD.t('desk.yourWords', { n: Object.keys(S.cards).filter((id) => /^w:\d+:listen$/.test(id)).length }),

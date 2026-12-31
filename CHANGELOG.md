@@ -4,6 +4,9 @@ Changes in each release. Each section is also the release's notes on GitHub.
 
 ## Unreleased
 
+- New: the kana chart on the Japanese desk shows hiragana or katakana with each reading, coloured by how well you
+  know each kana. Readings hide while a question is open. Clicking a kana goes over it: its lesson, then one
+  question (it was only spoken before).
 - New: look back. ← (or the Back button under the study area) shows the last cards again: a lesson skipped with one
   Enter too many, or feedback that moved on before you read it. A card you answered wrong by accident can be counted
   as right from there; its schedule is set as if you had answered it right.

@@ -6,6 +6,8 @@
 //      Small っ is shown in a word and asked what it does
 //   4. with hiragana done, katakana lessons come first and new words begin once the day's new kana are in
 //   5. "I can read kana already" ends the course; learners from before the course never see the question
+//   6. the kana chart: coloured by how well each is known, readings hidden while a question is open, and a kana
+//      clicked is taught again (graded only if it is new to a learner on the course)
 //   node tests/kana.mjs
 import { browser, check, failed, sleep } from './browser.mjs';
 
@@ -114,6 +116,40 @@ check('with hiragana done, katakana starts with ア', /New kana · Katakana/.tes
 await reopen(`const now = Date.now(); for (const it of JA.KANA.filter((x) => x.script === 'k').slice(0, LD.S.settings.newPerDay * 2)) LD.S.cards['kana:' + it.k] = { s: 5, d: 5, reps: 3, lapses: 0, step: -1, last: now, due: now + 5 * LD.DAY, first: now };`);
 const s4b = await kind();
 check('once the day’s new kana are in, new words begin', /New word|New kanji/.test(s4b), s4b);
+
+// 6. the kana chart
+await reopen(`const now = Date.now(), old = now - 3 * LD.DAY; LD.S.cards = {};
+  for (const k of 'あいうえお') LD.S.cards['kana:' + k] = { s: 5, d: 5, reps: 3, lapses: 0, step: -1, last: old, due: now + 5 * LD.DAY, first: old };`);
+await ev(`[...document.querySelectorAll('.subtabs button')].find((b) => b.textContent === 'Kana').click(); true`);
+await sleep(200);
+const ch = await ev(`(() => { const cells = [...document.querySelectorAll('.kana .kc')], of = (k) => cells.find((c) => c.querySelector('b').textContent === k);
+  return { n: cells.length, a: of('あ').className, ka: of('か').className, reading: of('し').querySelector('small').textContent, gap: document.querySelectorAll('.kana .krow')[7].children.length }; })()`);
+check('the chart shows every hiragana, met ones coloured, the others faded, each with its reading', ch.n === 105 && /\bl2\b|\bl1\b/.test(ch.a) && /\bl0\b/.test(ch.ka) && ch.reading === 'shi' && ch.gap === 5, ch);
+const kat = await ev(`(() => { document.querySelectorAll('.subtabs.small button')[1].click(); return [...document.querySelectorAll('.kana .kc b')].slice(0, 5).map((b) => b.textContent).join(''); })()`).catch((e) => e.message);
+check('the katakana chart', kat === 'アイウエオ', kat);
+await ev(`document.querySelector('.stage button.next')?.click(); true`); await sleep(400);
+const peek = await ev(`(() => { const q = !!document.querySelector('.stage button.choice:not([disabled]), .stage input.answer:not([disabled])');
+  return { q, hidden: document.body.classList.contains('kanaq'), vis: getComputedStyle(document.querySelector('.kana .kc small')).visibility }; })()`);
+check('while a kana question is open the readings are hidden', peek.q && peek.hidden && peek.vis === 'hidden', peek);
+await answer(); await sleep(300);
+await ev(`document.querySelectorAll('.subtabs.small button')[0].click(); true`); await sleep(100);
+const repsBefore = await ev(`LD.S.cards['kana:い'].reps`);
+await ev(`[...document.querySelectorAll('.kana .kc')].find((c) => c.querySelector('b').textContent === 'い').click(); true`); await sleep(400);
+const again = await ev(`({ kind: document.querySelector('.stage .kind').textContent, prompt: document.querySelector('.stage .prompt').textContent })`);
+await answer(); await sleep(300); await answer(); await sleep(400);
+const repsAfter = await ev(`LD.S.cards['kana:い'].reps`);
+check('clicking a kana met already: its lesson, then a question that leaves its schedule alone', /New kana/.test(again.kind) && again.prompt === 'い' && repsAfter === repsBefore, { again, repsBefore, repsAfter });
+await ev(`document.querySelector('.stage button.next')?.click(); true`); await sleep(300);
+await ev(`[...document.querySelectorAll('.subtabs button')].find((b) => b.textContent === 'Kana')?.click(); true`); await sleep(100);
+await ev(`[...document.querySelectorAll('.kana .kc')].find((c) => c.querySelector('b').textContent === 'ほ').click(); true`); await sleep(400);
+await answer(); await sleep(300); await answer(); await sleep(400);
+check('clicking a kana not met yet, on the course: learned as usual', await ev(`!!LD.S.cards['kana:ほ']`));
+await reopen(`LD.S.notes.kana = 'known'; LD.S.cards = {}`);
+await ev(`[...document.querySelectorAll('.subtabs button')].find((b) => b.textContent === 'Kana').click(); true`); await sleep(200);
+const plain = await ev(`document.querySelector('.kana .kc').className`);
+await ev(`[...document.querySelectorAll('.kana .kc')].find((c) => c.querySelector('b').textContent === 'さ').click(); true`); await sleep(400);
+await answer(); await sleep(300); await answer(); await sleep(400);
+check('a learner who reads kana: no colours, and a kana clicked is gone over without adding it to the reviews', !/l0|l1/.test(plain) && !(await ev(`Object.keys(LD.S.cards).some((id) => id.startsWith('kana:'))`)), plain);
 
 // 5. ending the course
 await reopen(`LD.S.notes.kana = 'known'`);
