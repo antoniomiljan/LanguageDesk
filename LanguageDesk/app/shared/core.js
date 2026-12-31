@@ -284,9 +284,13 @@ const LD = (() => {
   if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
   let onlineFailed = false;   // set when the online voices fail; the PC's own voices are used from then on
   function voices(code) {
-    const want = code.toLowerCase();
-    return voiceList.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(want))
-      .sort((a, b) => isOnline(a) - isOnline(b) || /natural/i.test(b.name) - /natural/i.test(a.name));
+    const want = code.toLowerCase(), tag = (v) => v.lang.toLowerCase().replace('_', '-');
+    let list = voiceList.filter((v) => tag(v).startsWith(want));
+    // speech-dispatcher (Chromium on Linux) labels voices with the language alone ("de"); another region is no match
+    if (!list.length) list = voiceList.filter((v) => tag(v) === want.split('-')[0]);
+    // eSpeak, the fallback synthesizer on Linux, last: it sounds robotic next to any other voice
+    return list.sort((a, b) => isOnline(a) - isOnline(b) || /espeak/i.test(a.name) - /espeak/i.test(b.name)
+      || /natural/i.test(b.name) - /natural/i.test(a.name));
   }
   // Local voices first: they work offline and never fail mid-session.
   const isOnline = (v) => !!v && (v.localService === false || /online/i.test(v.name));
