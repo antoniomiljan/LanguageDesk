@@ -4,6 +4,9 @@ Changes in each release. Each section is also the release's notes on GitHub.
 
 ## Unreleased
 
+- German: a der · die · das section in the right panel shows how often you pick the right article for each gender,
+  over your last 40 answers of each (the der/die/das cards and nouns typed with their article), and names the gender
+  most of your mistakes are on.
 - German: the der/die/das hint after an answer covers more endings (-tät, -enz, -erei, -ie, -ur, -e; -ett, -um, -tum;
   -ig, -eur, -ist, -ant, -ich, -er) and says how sure each is (always, almost always, often), as counted on the word
   list. A noun that breaks a sure rule is called an exception (der Junge).

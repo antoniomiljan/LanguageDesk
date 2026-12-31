@@ -626,6 +626,8 @@
         h('div', { class: 'stat' }, LD.t('desk.newToday'), h('b', {}, `${r.new}${r.cog ? LD.t('desk.lookAlikes', { n: r.cog }) : ''}`)),
         startCut() ? h('div', { class: 'stat' }, LD.t('desk.quickChecks'), h('b', {}, `${r.checks || 0} / ${LV.CHECKS_PER_DAY}`)) : null,
         h('div', { class: 'stat' }, LD.t('desk.wordsSolid'), h('b', {}, `${met} · ${solid}`))));
+      const own = L.panel && L.panel();     // a section of the language's own (German: der/die/das by gender)
+      if (own) R.append(own);
       R.append(LD.section(LD.t('desk.weeks'), LD.heatmap()));
       R.append(LD.section(LD.t('desk.beyond'), h('p', { class: 'dim small' }, P.beyond[LEVELS[currentLevel()]])));
     }

@@ -30,7 +30,28 @@
     const text = g === w.g ? LD.t(`de.ending.${how}`, { end, art }) : how !== 'often' ? LD.t('de.ending.except', { end, art }) : '';
     return text ? `<br><span class="dim">${text}</span>` : '';
   }
-  window.DE = { ENDING_RULES, endingRule, genderHint };
+  // der/die/das answers by the noun's gender, the last 40 of each as a string of 1 (right) and 0 (wrong)
+  const ARTICLE_LOG = 40;
+  function articleAnswer(g, ok) {
+    if (!'mfn'.includes(g || 'x')) return;
+    const log = (LD.S.notes.articles ??= {});
+    log[g] = ((log[g] || '') + (ok ? '1' : '0')).slice(-ARTICLE_LOG);
+  }
+  function articlePanel() {
+    const log = LD.S.notes.articles || {}, h = LD.h;
+    const rows = ['m', 'f', 'n'].map((g) => { const s = log[g] || ''; return { g, n: s.length, ok: [...s].filter((x) => x === '1').length }; });
+    if (rows.reduce((a, r) => a + r.n, 0) < 5) return null;
+    const pct = (r) => (r.n ? r.ok / r.n : null);
+    // the weakest gender is named only when it stands out over enough answers
+    const known = rows.filter((r) => r.n >= 10).sort((a, b) => pct(a) - pct(b));
+    const weak = known.length >= 2 && pct(known.at(-1)) - pct(known[0]) >= 0.15 ? known[0] : null;
+    return LD.section(LD.t('de.articles'),
+      ...rows.map((r) => h('div', { class: `stat artstat${weak === r ? ' weak' : ''}` }, h('b', { class: `g${r.g}` }, ART[r.g]),
+        h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(100 * (pct(r) || 0))}%` })),
+        h('span', {}, r.n ? `${Math.round(100 * pct(r))}%` : '–'))),
+      h('p', { class: 'dim small' }, weak ? LD.t('de.articles.weak', { art: ART[weak.g] }) : LD.t('de.articles.note', { n: ARTICLE_LOG })));
+  }
+  window.DE = { ENDING_RULES, endingRule, genderHint, articleAnswer };
 
   LD.alphaDesk({
     id: 'de', code: 'de-DE', lang: 'de', langName: 'lang.de', native: 'Deutsch', wallpaper: '../wallpapers/german.jpg',
@@ -217,17 +238,23 @@
         const stem = w.w.slice(w.sep ? w.sep.length : 0).replace(/e?n$/, '');
         return !!d && !d.startsWith(stem);
       }
+      window.DE.checkWord = (g, w) => checkWord(g, w);
       function checkWord(g, w) {
         const r = checkAgainst(g, accepted(w));
         if (w.pos !== 'noun') return r;
+        const typedArt = /^(der|die|das)$/.test(norm(g).split(' ')[0] || '');
         if (r.ok) {
+          if (typedArt) articleAnswer(w.g, true);
           const typed = g.trim().split(/\s+/).pop();
           // nouns take a capital: right, but say so
           if (typed[0] && typed[0] !== typed[0].toUpperCase()) return { ...r, message: `${r.message ? r.message + '<br>' : ''}${LD.t('de.capital', { word: w.w })}` };
           return r;
         }
         const bare = fold(norm(g)).split(' ').pop();
-        if (bare === fold(norm(w.w))) return { ok: false, partial: true, message: LD.t('de.articleWord', { art: art(w), word: w.w }) };
+        if (bare === fold(norm(w.w))) {
+          if (typedArt) articleAnswer(w.g, false);
+          return { ok: false, partial: true, message: LD.t('de.articleWord', { art: art(w), word: w.w }) };
+        }
         return r;
       }
       // one form of a noun, verb or adjective, asked in a frame that shows why it has that form
@@ -264,7 +291,7 @@
         const c = card(h('div', { class: 'kind' }, LD.t('de.gender')), h('div', { class: 'prompt' }, w.w), h('div', { class: 'sub' }, w.m[0]));
         const right = { m: 0, f: 1, n: 2 }[w.g];
         const r = await LD.choice(c, ['der', 'die', 'das'], right, { label: (x) => h('b', { class: `g${{ der: 'm', die: 'f', das: 'n' }[x]}` }, x) });
-        LD.grade('g:gender', r.ok ? 3 : 1); done(r.ok);
+        LD.grade('g:gender', r.ok ? 3 : 1); articleAnswer(w.g, r.ok); done(r.ok);
         const pl = F(w, 'pl')[0];
         c.append(h('div', { class: `feedback ${r.ok ? 'ok' : 'no'}`, html: `<b class="big">${headHTML(w)}</b>${pl ? ` · ${LD.t('de.f.plural')}: <b>die ${pl}</b>` : ''}${genderHint(w)}` }));
         LD.say(head(w));
@@ -338,6 +365,7 @@
         checkWord, formsTable, formQuestion, formTyped, levelCheck: articleCheck, listen, judge,
         drills: { gender, case: caseTask, adjend: adjEndingTask },
         drillCards: { gender, cases: caseTask, adjend: adjEndingTask },
+        panel: articlePanel,
         fillers: () => [X.readingTask, caseTask, X.listeningTask, adjEndingTask, X.dictationTask, gender, X.shadowTask],
         formsNext() {
           const pool = W.filter((w) => (introduced(w.i) || w.i < 150) && formQuestion(w));

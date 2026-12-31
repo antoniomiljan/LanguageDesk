@@ -7,3 +7,8 @@ body.de {
   --gm: #8fbcff; --gf: #f2a0b8; --gn: #8fd6a4; --gp: #d9c58f;
   --serif: "Georgia", "Cambria", serif;
 }
+.artstat { align-items: center; gap: 10px; }
+.artstat b { width: 34px; }
+.artstat .bar { flex: 1; }
+.artstat span { width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+.artstat.weak span { color: var(--bad); font-weight: 600; }
