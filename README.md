@@ -26,7 +26,7 @@ desktop. Everything runs on your PC, including the check of your pronunciation.
 | German | the 8,000 most used words, A1 to C1; der / die / das, plurals, cases, verb forms |
 | Spanish | the 8,000 most used words, A1 to C1; el / la, verbs in four tenses, adjective agreement |
 | French | the 8,000 most used words, A1 to C1; le / la, the passé composé with avoir or être, nasal vowels and liaison |
-| Japanese | JLPT N5 to N1, about 8,000 words; kana, kanji, writing |
+| Japanese | A kana course for beginners, then JLPT N5 to N1, about 8,000 words; kanji, writing |
 
 Each language is its own small download: Setup installs only the ones you pick.
 

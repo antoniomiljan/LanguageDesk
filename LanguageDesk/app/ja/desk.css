@@ -22,6 +22,8 @@ body.ja {
 .ja .clock b, .ja .clock span { color: var(--ink); }
 
 .jabig, .ja .big, .ja .jasen, .ja .chip, .ja .cod, .ja .kg, .ja .kchip b, .ja .wl b, .ja .kana button { font-family: var(--kanji); }
+.ja .jachoice { font: 34px var(--kanji); }
+.prompt.jabig b.mark { color: var(--accent); font-weight: 400; }
 .prompt.jabig { font-size: 96px; font-weight: 400; letter-spacing: .04em; line-height: 1.5; }
 .prompt.jabig rt { font: 22px var(--jaui); color: var(--dim); letter-spacing: .1em; }
 .ja .reading { font: 22px var(--jaui); color: var(--accent); }

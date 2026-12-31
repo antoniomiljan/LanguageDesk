@@ -24,8 +24,13 @@ async function place(lang, know) {
   await sleep(300);
   await B.send('Storage.clearDataForOrigin', { origin: 'file://', storageTypes: 'local_storage' });
   await B.send('Page.navigate', { url: `file://${app}/${lang}.html` });
-  for (let i = 0; i < 300; i++) { await sleep(100); if (await ev('!!document.querySelector(".levelpick")').catch(() => false)) break; }
-  if (!(await ev('!!document.querySelector(".levelpick")'))) return { title: 'no level picker', asked: 0 };
+  // the Japanese desk first asks whether the learner reads kana: these learners do
+  for (let i = 0; i < 300; i++) {
+    await sleep(100);
+    if (await ev('!!document.querySelector(".levelpick .test")').catch(() => false)) break;
+    await ev('document.querySelectorAll(".kanaask button")[1]?.click(); true').catch(() => {});
+  }
+  if (!(await ev('!!document.querySelector(".levelpick .test")'))) return { title: 'no level picker', asked: 0 };
   await ev('LD.S.settings.sound = false; document.querySelector(".levelpick .test").click(); true');
   let asked = 0;
   for (let n = 0; n < 200; n++) {

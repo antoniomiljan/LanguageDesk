@@ -4,6 +4,11 @@ Changes in each release. Each section is also the release's notes on GitHub.
 
 ## Unreleased
 
+- New: a kana course on the Japanese desk, for learners who can't read Japanese yet. A new desk asks first; the
+  path panel can switch it on or off later. All 211 kana in order, each with a memory hint before its first
+  question: hiragana, its voiced forms and blends, small っ, then katakana and ー. Wrong options are look-alikes
+  (ぬ / め, シ / ツ), and words made only of kana you know are read along the way. Words begin once hiragana is done,
+  while katakana carries on.
 - New: a French desk, A1 to C1. The 8,000 most used words with le / la / l’, verbs with the passé composé, adjective
   agreement, the vowels, nasals, silent letters and liaison, and the offline speaking check.
 - New: Settings → Practice in Learn chooses what Learn mixes in between new words and reviews: speaking,

@@ -1,4 +1,6 @@
-// Japanese desk, for learners who already read kana. The method:
+// Japanese desk. The method:
+//  0. Learners who can't read kana yet start with the kana course: hiragana first, then words begin while katakana
+//     carries on (ja/kana.js has the kana and their memory hints).
 //  1. Words in JLPT order (N5 → N1, ~8,000), each a set of skills scheduled separately: listen (sound → meaning),
 //     read (kanji → reading, typed in romaji or kana), and recall (meaning → say it).
 //  2. Each kanji is taught just before the first word that uses it: meaning, readings and stroke order, then
@@ -580,6 +582,147 @@
     return LD.sleep(1e9);
   }
 
+  // ---------- kana course ----------
+  // S.notes.kana: 'learn' (taking the course), 'known' (reads kana), unset for learners from before the course
+  // (they read kana). Each kana is one card, kana:<kana>, asked as kana → sound.
+  const KANA = [], KANA_BY = {};
+  for (const row of LD.kana.rows) {
+    for (const [k, r, hint, note, from] of row.items) KANA_BY[k] = KANA[KANA.push({ k, r, hint, note, from, script: row.script, kind: row.kind }) - 1];
+  }
+  const ALIKE = {};
+  const alike = (a, b) => { (ALIKE[a] = ALIKE[a] || new Set()).add(b); (ALIKE[b] = ALIKE[b] || new Set()).add(a); };
+  for (const g of LD.kana.alike) for (const a of g) for (const b of g) if (a !== b) alike(a, b);
+  for (const it of KANA) if (it.from && it.kind !== 'blend') alike(it.k, it.from);     // が looks like か
+  const MARKS = ['double', 'long', 'silent', 'soft'];
+  // a small っ looks like つ on its own, so marks are shown in a word, marked in the accent colour
+  const MARK_WORD = { っ: 'きって', ッ: 'ベッド', ー: 'コーヒー' };
+  const kanaPrompt = (it) => (it.kind === 'mark'
+    ? h('div', { class: 'prompt jabig', html: [...MARK_WORD[it.k]].map((ch) => (ch === it.k ? `<b class="mark">${ch}</b>` : ch)).join('') })
+    : h('div', { class: 'prompt jabig' }, it.k));
+  const kanaOn = () => S.notes.kana === 'learn';
+  const kanaCard = (k) => LD.card(`kana:${k}`);
+  const kanaMet = (it) => !!kanaCard(it.k);
+  // readable: past its first minutes of learning steps
+  const kanaRead = (k) => { const c = kanaCard(k); return !!c && c.step < 0; };
+  const hiraDone = () => KANA.every((it) => it.script === 'k' || kanaMet(it));
+  const kanaNewToday = () => KANA.filter((it) => { const c = kanaCard(it.k); return c && LD.today(c.first) === LD.today(); }).length;
+  const kanaSound = (it) => (it.kind === 'mark' ? LD.t(`ja.kana.mark.${it.r[0]}`) : it.r[0]);
+  const scriptName = (it) => LD.t(it.script === 'h' ? 'ja.kana.hira' : 'ja.kana.kata');
+  function kanaHint(it) {
+    if (it.hint) return it.hint;
+    if (it.kind === 'mark') return LD.t(`ja.kana.markHint.${it.k}`);
+    const base = KANA_BY[it.from];
+    if (it.kind === 'blend') return LD.t('ja.kana.blendHint', { base: it.from, small: it.k.slice(1), from: base.r[0], y: `y${it.r[0].slice(-1)}`, to: it.r[0] });
+    return LD.t(it.kind === 'round' ? 'ja.kana.roundHint' : 'ja.kana.voicedHint', { base: it.from, from: base.r[0], to: it.r[0] });
+  }
+  // three wrong options: look-alikes first, then kana already met, never two with the same sound (お / を)
+  function kanaOptions(it) {
+    const pool = KANA.filter((x) => x.script === it.script && x.kind !== 'mark' && (x.kind === 'blend') === (it.kind === 'blend') && x.k !== it.k);
+    const ranked = [...shuffle(pool.filter((x) => ALIKE[it.k]?.has(x.k))), ...shuffle(pool.filter(kanaMet)), ...shuffle(pool)];
+    const out = [], sounds = new Set([it.r[0]]);
+    for (const x of ranked) if (!sounds.has(x.r[0]) && out.length < 3) { out.push(x); sounds.add(x.r[0]); }
+    return shuffle([it, ...out]);
+  }
+  const sameSound = (it) => KANA.some((x) => x !== it && x.script === it.script && x.r[0] === it.r[0]);
+  async function kanaLesson(it) {
+    const c = card(h('div', { class: 'kind' }, `${LD.t('ja.kana.new')} · ${scriptName(it)}`), kanaPrompt(it),
+      h('div', { class: 'sub' }, h('span', { class: 'reading' }, kanaSound(it)), ' ', it.kind === 'mark' ? '' : LD.speakBtn(it.k)),
+      h('div', { class: 'meaning' }, kanaHint(it)), it.note ? h('div', { class: 'sub' }, it.note) : null,
+      it.script === 'k' && it.kind !== 'mark' ? h('div', { class: 'sub' }, LD.t('ja.kana.inHira', { k: hira(it.k) })) : null);
+    if (it.kind !== 'mark') LD.say(it.k, { force: true });
+    await LD.next(c, { label: LD.t('desk.gotIt') });
+    clear();
+    await kanaTask(it, { first: true });
+  }
+  // practice: extra rounds on kana that aren't due, which leave their schedule alone
+  async function kanaTask(it, { first = false, practice = false } = {}) {
+    const lv = LD.level(kanaCard(it.k));
+    const kind = h('div', { class: 'kind' }, `${scriptName(it)} · ${LD.t(practice ? 'ja.kana.practice' : first ? 'ja.kana.check' : 'ja.kana.review')}`);
+    let c, r;
+    if (it.kind === 'mark') {
+      const opts = shuffle(MARKS);
+      c = card(kind, kanaPrompt(it), h('div', { class: 'sub' }, LD.t('ja.kana.whatDoes', { k: it.k })));
+      r = await LD.choice(c, opts, opts.indexOf(it.r[0]), { label: (m) => LD.t(`ja.kana.mark.${m}`) });
+    } else if (first || lv < 1 || Math.random() < 0.15) {
+      const opts = kanaOptions(it);
+      // the other way round, sound → kana, unless another kana has the same sound
+      if (!first && !sameSound(it) && Math.random() < 0.5) {
+        c = card(kind, h('div', { class: 'prompt' }, it.r[0]), h('div', { class: 'sub' }, LD.t('ja.kana.whichKana', { script: scriptName(it) })));
+        r = await LD.choice(c, opts, opts.indexOf(it), { label: (x) => h('span', { class: 'jachoice' }, x.k) });
+      } else {
+        c = card(kind, h('div', { class: 'prompt jabig' }, it.k), h('div', { class: 'sub' }, LD.t('ja.kana.whatSound')));
+        r = await LD.choice(c, opts, opts.indexOf(it), { label: (x) => x.r[0] });
+      }
+    } else {
+      c = card(kind, h('div', { class: 'prompt jabig' }, it.k), h('div', { class: 'sub' }, LD.t('ja.kana.typeSound')));
+      r = await LD.typeIn(c, { placeholder: LD.t('ja.kana.typePlaceholder'), check: (g) => ({ ok: it.r.includes(g.toLowerCase().replace(/\s+/g, '').replace(/^n'$/, 'n')) }) });
+    }
+    if (!practice) LD.grade(`kana:${it.k}`, LD.gradeOf(r, { fast: 2500, slow: 8000 }));
+    done(r.ok);
+    c.append(feedback(r, `<span class="big">${it.k}</span> ${esc(kanaSound(it))}${r.ok ? '' : `<br>${esc(kanaHint(it))}`}`));
+    if (it.kind !== 'mark') LD.say(it.k, { force: !r.ok });
+    await LD.next(c, { auto: r.ok ? 1100 : 0 });
+  }
+  // a word written only in kana the learner can read; the most common words first, ones not yet read right first
+  const kanaUnits = (s) => s.match(/.[ゃゅょャュョ]?/gu) || [];
+  function kanaWord() {
+    const seen = (S.notes.kanaWords = S.notes.kanaWords || {});
+    const ok = W.filter((w) => !w.x && !hasKanji(written(w)) && kanaUnits(written(w)).every((u) => KANA_BY[u] && kanaRead(u))).slice(0, 80);
+    if (ok.length < 3) return null;
+    return ok.find((w) => !seen[w.i]) || ok.sort((a, b) => seen[a.i] - seen[b.i])[0];
+  }
+  async function kanaWordTask(w) {
+    const c = card(h('div', { class: 'kind' }, LD.t('ja.kana.readWord')), h('div', { class: 'prompt jabig' }, written(w)), h('div', { class: 'sub' }, LD.t('ja.kana.readWordHow')));
+    const r = await LD.typeIn(c, { placeholder: LD.t('ja.kana.typePlaceholder'), check: (g) => checkReading(g, w), lang: 'ja' });
+    if (r.ok) S.notes.kanaWords[w.i] = Date.now();
+    done(r.ok);
+    c.append(feedback(r, `<span class="big">${esc(written(w))}</span> ${esc(toRomaji(w.r))} · ${esc(w.m.slice(0, 2).join('; '))}${r.message ? `<br>${esc(r.message)}` : ''}`));
+    LD.say(w.s, { force: true });
+    await LD.next(c, { auto: r.ok && !r.partial ? 1500 : 0 });
+  }
+  // romaji for the feedback line, from the kana list (って → tte, こーひー → koohii)
+  function toRomaji(s) {
+    let out = '';
+    const u = kanaUnits(hira(s));
+    u.forEach((x, i) => {
+      if (x === 'っ') { const n = KANA_BY[u[i + 1]]; out += n ? n.r[0][0] : ''; }
+      else if (x === 'ー') out += out.slice(-1);
+      else out += KANA_BY[x] ? KANA_BY[x].r[0] : x;
+    });
+    return out;
+  }
+  // what the course offers next, or null once the day's new kana are in and hiragana is done
+  function nextKana() {
+    const it = KANA.find((x) => !kanaMet(x));
+    const learning = KANA.filter((x) => { const c = kanaCard(x.k); return c && c.step >= 0; }).length;
+    if (it && kanaNewToday() < S.settings.newPerDay * 2 && learning < 15) return () => kanaLesson(it);
+    if (hiraDone()) return null;
+    const w = KANA.filter((x) => kanaRead(x.k)).length >= 15 && Math.random() < 0.6 && kanaWord();
+    if (w) return () => kanaWordTask(w);
+    const met = KANA.filter(kanaMet);
+    if (!met.length) return it ? () => kanaLesson(it) : null;
+    // weaker kana come up more often
+    const weight = (x) => 1 / (1 + LD.level(kanaCard(x.k)));
+    let roll = Math.random() * met.reduce((a, x) => a + weight(x), 0);
+    const pickIt = met.find((x) => (roll -= weight(x)) <= 0) || met[0];
+    return () => kanaTask(pickIt, { practice: true });
+  }
+  // new learners: can they read kana? Not yet → the course, from N5
+  const kanaAsk = () => S.notes.kana == null && LV.needsSetup();
+  async function kanaSetupTask() {
+    const c = card(h('div', { class: 'notice' }, h('h2', {}, LD.t('ja.kana.askTitle')), h('p', {}, LD.t('ja.kana.askText'))));
+    const learn = await new Promise((res) => {
+      const go = (x) => { LD.keys(null); res(x); };
+      c.append(h('div', { class: 'levelpick kanaask' },
+        h('button', { class: 'choice', onclick: () => go(true) }, h('kbd', {}, 1), h('b', {}, LD.t('ja.kana.askLearn')), h('span', { class: 'dim' }, ` ${LD.t('ja.kana.askLearnSub')}`)),
+        h('button', { class: 'choice', onclick: () => go(false) }, h('kbd', {}, 2), h('b', {}, LD.t('ja.kana.askKnown')), h('span', { class: 'dim' }, ` ${LD.t('ja.kana.askKnownSub')}`))));
+      LD.keys((e) => { if (e.key === '1' || e.key === '2') { e.preventDefault(); go(e.key === '1'); } });
+    });
+    S.notes.kana = learn ? 'learn' : 'known';
+    LD.save();
+    if (learn) LV.setStart('N5');
+  }
+
   // ---------- choosing what comes next ----------
   // kanji to write: N5–N3 kanji whose meaning card is solid
   const writeKanji = () => Object.keys(S.cards).map((id) => id.match(/^k:(.):meaning$/)).filter(Boolean).map((m) => m[1])
@@ -599,15 +742,18 @@
     const [kind, key, skill] = id.split(':');
     if (kind === 'w') return { listen: listenTask, read: readTask, recall: recallTask }[skill].bind(null, W[+key]);
     if (kind === 'k') return skill === 'write' ? () => writeTask(key) : () => kanjiMeaningTask(key);
+    if (kind === 'kana' && KANA_BY[key]) return () => kanaTask(KANA_BY[key]);
     return () => sleep(0);
   }
   let practiceTurn = 0;
   let studyN = 0;
   const KIND = new Map([[readingTask, 'read'], [listeningTask, 'listen'], [shadowTask, 'speak']]);
   function nextStudy() {
+    if (kanaAsk()) return kanaSetupTask;
     if (LV.needsSetup()) return LV.setupTask;
     const due = LD.dueCards().filter((id) => !id.endsWith(':write') || LD.practice('write'));
     if (due.length) return taskFor(due[0]);
+    if (kanaOn()) { const k = nextKana(); if (k) return k; }
     const chk = studyN++ % 4 === 0 && LV.nextCheck();
     if (chk) return () => LV.checkTask(chk);
     const learning = Object.values(S.cards).filter((c) => c.s < 1 || c.step >= 0).length;
@@ -665,7 +811,12 @@
   function refresh() {
     const band = currentBand();
     const ws = W.filter((w) => w.l === band);
-    LD.hud({ due: LD.dueCards().length, levelText: BANDS[band], levelPct: ws.filter((w) => introduced(w.i)).length / ws.length });
+    if (kanaOn() && !hiraDone()) {
+      const hk = KANA.filter((it) => it.script === 'h');
+      LD.hud({ due: LD.dueCards().length, levelText: 'かな', levelPct: hk.filter(kanaMet).length / hk.length });
+    } else {
+      LD.hud({ due: LD.dueCards().length, levelText: BANDS[band], levelPct: ws.filter((w) => introduced(w.i)).length / ws.length });
+    }
     renderLeft(); renderRight();
   }
   const KANA_ROWS = ['あいうえお', 'かきくけこ', 'さしすせそ', 'たちつてと', 'なにぬねの', 'はひふへほ', 'まみむめも', 'や ゆ よ', 'らりるれろ', 'わ を ん',
@@ -676,15 +827,24 @@
       .map(([id, label]) => h('button', { class: leftTab === id ? 'on' : '', onclick: () => { leftTab = id; renderLeft(); } }, label))));
     if (leftTab === 'path') {
       const band = currentBand(), steps = [];
+      if (kanaOn() || KANA.some(kanaMet)) {
+        const count = (sc) => { const xs = KANA.filter((it) => it.script === sc); return [xs.filter(kanaMet).length, xs.length]; };
+        const [hm, ht] = count('h'), [km, kt] = count('k'), state = hm + km === ht + kt ? 'done' : kanaOn() ? 'now' : '';
+        steps.push(h('div', { class: `step ${state}` }, h('span', { class: 'dot' }, state === 'done' ? '✓' : 'あ'),
+          h('div', {}, LD.t('ja.kana.pathTitle'), ' ', h('small', {}, LD.t('ja.kana.pathInfo', { hm, ht, km, kt })),
+            h('div', { class: 'bar' }, h('i', { style: { width: `${100 * (hm + km) / (ht + kt)}%` } })))));
+      }
       for (let b = 1; b <= 5; b++) {
         const ws = W.filter((w) => w.l === b), ks = Object.keys(K).filter((c) => K[c].l === b);
         const intro = ws.filter((w) => introduced(w.i)).length, kmet = ks.filter(kanjiMet).length;
-        const state = intro >= ws.length * 0.9 ? 'done' : b === band ? 'now' : b > band ? 'locked' : '';
+        const state = intro >= ws.length * 0.9 ? 'done' : b === band ? (kanaOn() && !hiraDone() ? '' : 'now') : b > band ? 'locked' : '';
         steps.push(h('div', { class: `step ${state}` }, h('span', { class: 'dot' }, state === 'done' ? '✓' : BANDS[b]),
           h('div', {}, `JLPT ${BANDS[b]} `, h('small', {}, b - 1 < LEVELS.indexOf(LV.start) ? LV.bandInfo(b - 1).text : LD.t('ja.bandInfo', { met: intro, total: ws.length, kmet, ktotal: ks.length })),
             h('div', { class: 'bar' }, h('i', { style: { width: `${100 * intro / ws.length}%` } })))));
       }
-      L.append(LD.section(LD.t('ja.pathTitle'), h('div', { class: 'path' }, steps)), LV.startPicker(),
+      const kanaSwitch = h('button', { class: 'ghost small', onclick: () => { S.notes.kana = kanaOn() ? 'known' : 'learn'; LD.save(); if (mode === 'study') run('study'); else refresh(); } },
+        LD.t(kanaOn() ? 'ja.kana.iCanRead' : 'ja.kana.teachMe'));
+      L.append(LD.section(LD.t('ja.pathTitle'), h('div', { class: 'path' }, steps)), LV.startPicker(), h('div', { class: 'row' }, kanaSwitch),
         LD.section(LD.t('desk.howItWorks'), h('p', { class: 'dim small' }, LD.t('ja.howItWorks'))));
     } else if (leftTab === 'kanji') {
       const band = currentBand();
@@ -752,5 +912,5 @@
   refresh();
   setInterval(refresh, 60e3);
   run('study');
-  window.JA = { toKana, norm, checkReading, heardWord, shadowScore, ruby, W, K, SEN };
+  window.JA = { toKana, norm, checkReading, heardWord, shadowScore, ruby, W, K, SEN, KANA, KANA_BY };
 })();
