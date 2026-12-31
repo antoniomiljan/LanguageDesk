@@ -4,6 +4,9 @@ Changes in each release. Each section is also the release's notes on GitHub.
 
 ## Unreleased
 
+- Fixed: crude or bodily meanings that the dictionary lists after a word's everyday ones are left out of the German,
+  Norwegian, Spanish and French word lists (die Milch no longer also means "white semen of a male fish"). About 20
+  words a language; a word whose main meaning is one of these keeps it.
 - New: the kana chart on the Japanese desk shows hiragana or katakana with each reading, coloured by how well you
   know each kana. Readings hide while a question is open. Clicking a kana goes over it: its lesson, then one
   question (it was only spoken before).

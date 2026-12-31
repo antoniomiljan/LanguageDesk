@@ -42,6 +42,12 @@ class Language:
                 'form-of', 'alt-of', 'abbreviation', 'misspelling', 'nonstandard', 'pejorative', 'ethnic', 'slur'}
     SKIP_GLOSS = re.compile(r'^(alternative|obsolete|archaic|plural of|inflection of|form of)', re.I)
     KEEP_CASE = re.compile(r'I\b')    # glosses that keep their capital
+    # Crude or bodily senses, which Wiktionary often lists untagged after a word's everyday ones (Milch: "white semen
+    # of a male fish"). Dropped when they aren't the word's first meaning; a word that means one of these keeps it.
+    CRUDE = re.compile(r'\b(semen|sperm|milt|penis|vagina|vulva|clitoris|testicles?|scrotum|anus|arse|buttocks?|'
+                       r'genitals?|genitalia|pubic|nipples?|intercourse|copulat\w*|ejaculat\w*|masturbat\w*|orgasm|'
+                       r'erection|prostitutes?|whores?|brothel|fuck\w*|shit\w*|piss\w*|excrement|fa?eces|urin\w*|'
+                       r'defecat\w*|farts?|farting|cunt|dick|cock|tits|boobs?|have sex|sexual)\b', re.I)
     OVERRIDE = {}               # word -> meanings, where Wiktionary's first sense would mislead a learner
     POS_OVERRIDE = {}           # word -> (pos, meanings), where the counts favour a rarer part of speech
     BAD_LEMMA = set()           # (word, pos) entries to ignore
@@ -208,7 +214,8 @@ def read_lemmas(P):
             if e is None:
                 e = lemmas[key] = {'w': word, 'pos': pos, 'm': [], 'forms': {}, 'ipa': '', 'g': ''}
             for g in glosses:
-                if g not in e['m'] and len(e['m']) < 3:
+                crude = (e['m'] or glosses)[0] != g and P.CRUDE.search(g) and not P.CRUDE.search((e['m'] or glosses)[0])
+                if g not in e['m'] and len(e['m']) < 3 and not crude:
                     e['m'].append(g)
             P.inflect(e, d, forms, head)
             for fm, _ in forms:
