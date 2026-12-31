@@ -1,6 +1,6 @@
 // Each desk (de, no, zh, ja), fresh, clicked through in a headless browser: ~45 study steps, every top tab with a few
 // steps each, every left-panel tab and the settings dialog. Fails on an error on the page, a "Something went wrong"
-// card, or text that shows a raw key (desk.newWord), an unfilled {placeholder}, undefined or NaN.
+// card, or text that shows a raw key (desk.newWord), an unfilled {placeholder}, undefined, NaN or null.
 // The German Forms tab is also picked 40 times on the fresh desk (it once had no word to ask about).
 //   node tests/desks.mjs [de no es fr zh ja]      SEED=<n> other random picks (default 1)     SHOTS=<folder> screenshots
 import { writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ const scan = async (where) => {
   const text = await ev(`[document.body.innerText, ...[...document.querySelectorAll('[title],[placeholder]')].map((e) => (e.title || '') + ' ' + (e.placeholder || ''))].join('\\n')`) || '';
   for (const m of text.matchAll(KEY)) if (!/\.(com|no|de|jp|cn|org)\b/.test(m[0]) && !/^(de|no|zh|ja)\.(html|js)$/.test(m[0])) bad.set(m[0], where);
   for (const m of text.matchAll(/\{[a-z]+\}/gi)) bad.set(m[0], where);
-  const u = text.match(/.{0,30}\b(undefined|NaN)\b.{0,30}/);
+  const u = text.match(/.{0,30}\b(undefined|NaN|null)\b.{0,30}/);
   if (u) bad.set(u[0], where);
   if (/Something went wrong/.test(text)) bad.set('Something went wrong', where);
 };

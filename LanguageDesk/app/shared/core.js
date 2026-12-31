@@ -689,7 +689,7 @@ const LD = (() => {
       const input = h('input', { class: 'answer', placeholder, autocomplete: 'off', spellcheck: 'false', lang: l || null });
       const row = h('div', { class: 'typerow' }, input, h('button', { class: 'primary', onclick: () => submit() }, t('ui.check')));
       const ex = extras.length ? h('div', { class: 'extras' }, extras.map((x) => h('button', { tabindex: -1, onclick: () => { insert(x); } }, x))) : null;
-      container.append(row, ex);
+      container.append(...[row, ex].filter(Boolean));
       setTimeout(() => input.focus(), 30);
       function insert(x) { const s = input.selectionStart ?? input.value.length; input.value = input.value.slice(0, s) + x + input.value.slice(input.selectionEnd ?? s); input.focus(); input.selectionStart = input.selectionEnd = s + x.length; }
       let over = false;
