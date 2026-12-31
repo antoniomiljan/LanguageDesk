@@ -152,6 +152,8 @@ dialog.settings label { display: flex; justify-content: space-between; align-ite
 dialog.settings select { max-width: 250px; }
 .filebtn { border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer; margin: 0 !important; }
 .filebtn input { display: none; }
+button.danger { color: var(--bad); }
+button.danger[data-armed] { border-color: var(--bad); }
 
 /* small screens or a large text size (core.js sets .narrow below 1300 px of zoomed width): the side columns go
    under the study area, the card first */

@@ -4,6 +4,8 @@
 //   2. progress saved by word loads onto each word's place in this word list, wherever that is
 //   3. progress for a word this list doesn't have is kept as it was
 //   4. a backup from 0.3.7 restores the same way
+//   5. the spreadsheet export has a row per card with the word and its meaning
+//   6. starting one language over clears its progress, keeps its settings and leaves the other languages alone
 //   node tests/progress.mjs
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -69,6 +71,28 @@ for (const lang of ['zh', 'no', 'de', 'es', 'fr', 'ja']) {
   check(lang, 'an old backup restores onto the same places', [`w:${a}:listen`, `w:${a}:recall`, `w:${d}:listen`, 'g:x'].every((k) => mem3.includes(k)) && mem3.length === 4, mem3);
   await put(lang, null);
 }
+// 5 and 6, on German with Spanish progress beside it
+const es = { v: 2, days: {}, created: 1, settings: { sound: false }, cards: { 'w:casa:recall': card(5) }, notes: {} };
+const de = { v: 2, days: { '2026-12-01': { answers: 9, right: 7, new: 2, secs: 60 } }, created: 1, settings: { sound: false, goal: 55 },
+  cards: { 'w:Haus:recall': card(3), 'w:gehen:listen': card(2) }, notes: {} };
+await put('es', es); await put('de', de);
+await open('de');
+const csv = await ev(`new Promise((res) => {
+  setTimeout(() => res(''), 5000);
+  URL.createObjectURL = (blob) => { blob.text().then(res); return 'blob:x'; };
+  document.querySelector('button[title="Settings"]').click();
+  [...document.querySelectorAll('dialog.settings button')].find((b) => b.textContent === LD.t('ui.set.csv')).click();
+})`);
+const lines = csv.replace(/^\ufeff/, '').trim().split(/\r\n/);
+check('de', 'the spreadsheet has a header and a row per card', lines.length === 3 && lines[0].startsWith('item,') && lines.some((l) => l.startsWith('Haus,') && l.includes(',recall,')), lines);
+await ev(`(() => { const b = document.querySelector('dialog.settings button.danger'); b.click(); b.click(); return true; })()`);
+for (let i = 0; i < 300; i++) { await sleep(100); if (await ev('typeof LD === "object" && !!(LD.DATA && LD.S && document.querySelector(".stage .card"))').catch(() => false)) break; }
+await sleep(600);
+const after = await ev(`JSON.stringify({ cards: Object.keys(LD.S.cards).length, days: Object.keys(LD.S.days).length, goal: LD.S.settings.goal, es: JSON.parse(localStorage.getItem('ld-es')) })`).then(JSON.parse);
+check('de', 'starting over clears the progress and keeps the settings', after.cards === 0 && after.days <= 1 && after.goal === 55, after);
+check('es', 'starting German over leaves Spanish as it was', after.es.cards['w:casa:recall']?.s === 5, after.es);
+await put('de', null); await put('es', null);
+
 check('all', 'no errors on the pages', errors.length === 0, errors);
 await B.close();
 process.exit(failed() ? 1 : 0);

@@ -121,6 +121,28 @@ const LD = (() => {
     const a = h('a', { href: URL.createObjectURL(blob), download: `languagedesk-${lang}-${today()}.json` });
     a.click();
   }
+  // One row per practised item, for a spreadsheet. UTF-8 with a byte-order mark, which Excel needs to read it as such.
+  function exportCSV() {
+    const W = DATA ? DATA.words : [], day = (ms) => (ms > 0 && ms < 8.64e15 ? today(ms + DAY_START_HOUR * 3600e3) : '');   // local calendar date
+    const cell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+    const status = t('ui.csv.status').split('|');
+    const rows = [t('ui.csv.head').split('|')];
+    for (const [id, c] of Object.entries(S.cards)) {
+      const [kind, key, skill = ''] = id.split(':'), w = kind === 'w' ? W[+key] : null;
+      rows.push([w ? (w.w ?? w.s) : key, w ? (w.r ?? w.p ?? w.ipa ?? '') : '', w ? w.m[0] : '', w ? skill : `${kind}${skill ? ' ' + skill : ''}`,
+        status[level(c) - 1] || '', c.step < 0 ? Math.round(c.s) : '', day(c.due), c.reps, c.lapses, day(c.first)]);
+    }
+    const csv = '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+    h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: `languagedesk-${lang}-${today()}.csv` }).click();
+  }
+  // Starts this language over: progress goes, settings stay. Other languages are stored separately and untouched.
+  function resetProgress() {
+    const fresh = Object.assign(defaults(), { v: 2, settings: S.settings });
+    fresh.notes.offlineCheck = S.notes.offlineCheck;
+    clearTimeout(saveTimer);
+    localStorage.setItem('ld-' + lang, JSON.stringify(fresh));
+    placeOf = null; S = null; location.reload();
+  }
   function importProgress(file) {
     const r = new FileReader();
     r.onload = () => { try { const d = JSON.parse(r.result); if (d.cards) { clearTimeout(saveTimer); localStorage.setItem('ld-' + lang, r.result); placeOf = null; S = null; location.reload(); } } catch (e) { alert(t('ui.notBackup')); } };
@@ -837,7 +859,15 @@ const LD = (() => {
       h('p', { class: 'dim' }, t('ui.set.voiceNote')),
       h('div', { class: 'row' },
         h('button', { onclick: () => exportProgress() }, t('ui.set.backup')),
-        h('label', { class: 'filebtn' }, t('ui.set.restore'), h('input', { type: 'file', accept: '.json', onchange: (e) => e.target.files[0] && importProgress(e.target.files[0]) }))),
+        h('label', { class: 'filebtn' }, t('ui.set.restore'), h('input', { type: 'file', accept: '.json', onchange: (e) => e.target.files[0] && importProgress(e.target.files[0]) })),
+        h('button', { onclick: () => exportCSV() }, t('ui.set.csv'))),
+      // no system dialogs on the desktop: a second click within 6 seconds confirms
+      h('div', { class: 'row' }, h('button', { class: 'ghost danger', onclick: (e) => {
+        const b = e.currentTarget;
+        if (b.dataset.armed) return resetProgress();
+        b.dataset.armed = '1'; b.textContent = t('ui.set.resetSure', { lang: langName() });
+        setTimeout(() => { delete b.dataset.armed; b.textContent = t('ui.set.reset', { lang: langName() }); }, 6000);
+      } }, t('ui.set.reset', { lang: langName() }))),
       h('label', {}, t('ui.set.log'), h('input', { type: 'checkbox', checked: st.log, onchange: (e) => (st.log = e.target.checked) })),
       h('p', { class: 'dim' }, t('ui.set.logNote')),
       h('div', { class: 'row' },
