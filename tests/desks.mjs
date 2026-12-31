@@ -1,5 +1,5 @@
 // Each desk (de, no, zh, ja), fresh, clicked through in a headless browser: ~45 study steps, every top tab with a few
-// steps each, every left-panel tab and the settings dialog. Fails on an error on the page, a "Something went wrong"
+// steps each, look back, every left-panel tab and the settings dialog. Fails on an error on the page, a "Something went wrong"
 // card, or text that shows a raw key (desk.newWord), an unfilled {placeholder}, undefined, NaN or null.
 // The German Forms tab is also picked 40 times on the fresh desk (it once had no word to ask about).
 //   node tests/desks.mjs [de no es fr zh ja]      SEED=<n> other random picks (default 1)     SHOTS=<folder> screenshots
@@ -21,7 +21,8 @@ const scan = async (where) => {
   const text = await ev(`[document.body.innerText, ...[...document.querySelectorAll('[title],[placeholder]')].map((e) => (e.title || '') + ' ' + (e.placeholder || ''))].join('\\n')`) || '';
   for (const m of text.matchAll(KEY)) if (!/\.(com|no|de|jp|cn|org)\b/.test(m[0]) && !/^(de|no|zh|ja)\.(html|js)$/.test(m[0])) bad.set(m[0], where);
   for (const m of text.matchAll(/\{[a-z]+\}/gi)) bad.set(m[0], where);
-  const u = text.match(/.{0,30}\b(undefined|NaN|null)\b.{0,30}/);
+  // "null" is also Norwegian for zero
+  const u = text.match(where.startsWith('no ') ? /.{0,30}\b(undefined|NaN)\b.{0,30}/ : /.{0,30}\b(undefined|NaN|null)\b.{0,30}/);
   if (u) bad.set(u[0], where);
   if (/Something went wrong/.test(text)) bad.set('Something went wrong', where);
 };
@@ -43,6 +44,12 @@ for (const lang of langs) {
   await scan(`${lang} start`); await shot(`${lang}-0.png`);
   for (let k = 0; k < 45; k++) { const r = await ev(step); await sleep(r === 'typed' ? 300 : 250); await scan(`${lang} study step ${k}`); }
   await shot(`${lang}-1.png`);
+  // look back: the Back button shows the last card on its own, Enter returns
+  const lb = await ev(`(() => { const b = document.querySelector('.lookbtn'); if (!b || b.hidden) return 'no button'; b.click();
+    const v = document.querySelector('.lookback'); return v.hidden || !v.querySelector('.card') ? 'not shown' : 'ok'; })()`);
+  await scan(`${lang} look back`);
+  await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); true`); await sleep(200);
+  check(`${lang}: look back shows the last card and returns`, lb === 'ok' && await ev(`document.querySelector('.lookback').hidden`), lb);
   const modes = await ev(`[...document.querySelectorAll('nav.modes button')].map((b) => b.dataset.mode)`);
   for (const m of modes) {
     await ev(`document.querySelector('nav.modes button[data-mode="${m}"]').click()`); await sleep(500);

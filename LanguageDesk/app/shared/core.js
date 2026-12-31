@@ -164,6 +164,7 @@ const LD = (() => {
   function goalMet(d) { const r = S.days[d]; return !!r && r.answers >= S.settings.goal; }
   function answered(ok) {
     const r = dayRec(); r.answers++; if (ok) r.right++;
+    shown.answers.push(ok);
     save(); emit('progress');
   }
   // active study time: counted while the page is visible and something was answered in the last 2 minutes
@@ -183,6 +184,7 @@ const LD = (() => {
   function grade(id, g) {
     const now = Date.now();
     let c = S.cards[id];
+    const rec = !fixing && !(round && round.cur === id) ? { id, g, before: c ? { ...c } : null, missedBefore: S.notes.missed?.[id] } : null;
     if (g === 1) missed(id);
     if (round && round.cur === id) {
       round.cur = null;
@@ -221,9 +223,88 @@ const LD = (() => {
       const days = Math.max(1, Math.round(c.s * (0.95 + Math.random() * 0.1)));
       c.due = now + days * DAY - 2 * 3600e3;    // a little early so it is ready at the same time of day
     }
+    if (rec) { rec.after = { ...c }; shown.grades.push(rec); }
     save();
     return c;
   }
+  // ---------- look back ----------
+  // The last cards stay viewable (← or the Back button): a lesson skipped with one Enter too many, or feedback that
+  // moved on before it was read. A card answered wrong can be counted as right from there, for an answer sent by
+  // accident; that puts its schedule back as it was before the answer and grades it again.
+  // A card is kept when the stage is cleared for the next one, with what was graded while it was shown.
+  let shown = { grades: [], answers: [] }, fixing = false;
+  const past = [];
+  function keepCard(node) {
+    if (node.classList?.contains('card') && node.querySelector('button.next')) past.push({ node, ...shown });
+    if (past.length > 20) past.shift();
+    shown = { grades: [], answers: [] };
+  }
+  // the grades of a kept card can be undone only while the card is as that answer left it
+  const fixable = (e) => e.grades.some((r) => r.g === 1) && e.grades.every((r) => r.g !== 1 || (S.cards[r.id] && S.cards[r.id].reps === r.after.reps && S.cards[r.id].last === r.after.last));
+  function countRight(e) {
+    if (e.fixed || !fixable(e)) return;
+    fixing = true;
+    for (const r of e.grades.filter((x) => x.g === 1)) {
+      if (r.before) S.cards[r.id] = { ...r.before };
+      else { delete S.cards[r.id]; if (countsAsNew(r.id)) dayRec().new--; }
+      if (r.missedBefore == null) delete S.notes.missed[r.id]; else S.notes.missed[r.id] = r.missedBefore;
+      grade(r.id, 3);
+    }
+    fixing = false;
+    if (e.answers.includes(false)) dayRec().right++;
+    e.fixed = true;
+    save(); missCount(); emit('progress');
+  }
+  function lookBack(center) {
+    let at = -1;      // which kept card is on view, -1 = the live one
+    const view = h('section', { class: 'stage lookback', hidden: true });
+    const back = h('button', { class: 'ghost small lookbtn', hidden: true, title: t('ui.look.keys'), onclick: () => open() }, t('ui.look.back'));
+    center.append(view, back);
+    new MutationObserver((list) => {
+      for (const m of list) m.removedNodes.forEach(keepCard);
+      back.hidden = !past.length || at >= 0;
+    }).observe(ui.stage, { childList: true });
+    function show() {
+      const e = past[at], ago = past.length - at;
+      const fix = e.fixed ? h('span', { class: 'dim' }, t('ui.look.fixed'))
+        : fixable(e) ? h('button', { class: 'ghost', onclick: () => { countRight(e); show(); } }, t('ui.look.fix'))
+        : e.grades.some((r) => r.g === 1) ? h('span', { class: 'dim small' }, t('ui.look.changed')) : null;
+      const card = e.node;
+      card.inert = true;
+      view.replaceChildren(...[
+        h('div', { class: 'row lookbar' }, h('b', {}, t(ago === 1 ? 'ui.look.titleOne' : 'ui.look.title', { n: ago })), h('div', { class: 'grow' }),
+          h('button', { class: 'ghost', disabled: at === 0, onclick: () => { at--; show(); } }, t('ui.look.older')),
+          h('button', { class: 'primary', onclick: () => (at === past.length - 1 ? close() : (at++, show())) }, t(at === past.length - 1 ? 'ui.look.return' : 'ui.look.newer'))),
+        card, fix ? h('div', { class: 'row end' }, fix) : null].filter(Boolean));
+    }
+    function open() {
+      if (!past.length || at >= 0) return;
+      at = past.length - 1;
+      ui.stage.hidden = true; view.hidden = false; back.hidden = true;
+      show();
+    }
+    function close() {
+      at = -1;
+      view.hidden = true; view.replaceChildren(); ui.stage.hidden = false; back.hidden = !past.length;
+      const b = ui.stage.querySelector('button.next, input.answer:not([disabled])');
+      if (b) b.focus({ preventScroll: true });
+    }
+    // capture: while looking back, the live card's own keys must not fire
+    document.addEventListener('keydown', (e) => {
+      if (e.target.closest?.('dialog')) return;
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target.isContentEditable;
+      if (at < 0) {
+        // Backspace only once the card is answered: before that it edits a sentence being built
+        if (!typing && (e.key === 'ArrowLeft' || (e.key === 'Backspace' && ui.stage.querySelector('button.next'))) && past.length) { e.preventDefault(); e.stopImmediatePropagation(); open(); }
+        return;
+      }
+      e.stopImmediatePropagation();
+      if (e.key === 'ArrowLeft' || e.key === 'Backspace') { e.preventDefault(); if (at > 0) { at--; show(); } }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); if (at === past.length - 1) close(); else { at++; show(); } }
+      else if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); close(); }
+    }, true);
+  }
+
   // ---------- mistakes ----------
   // Cards answered wrong in the last 7 days, newest first. A round plays each once; right in the round takes it
   // off the list, otherwise it leaves after a week.
@@ -594,6 +675,7 @@ const LD = (() => {
       h('header', { class: 'top panel' }, ui.title, ui.streak, ui.goal, ui.dueBox, ui.missBox, ui.lvl, h('div', { class: 'grow' }), ui.clock, gear),
       h('main', {}, ui.left, h('div', { class: 'center panel' }, tabs, ui.stage), ui.right),
     );
+    lookBack(ui.stage.parentElement);
     document.title = title;
     applyGlass();
     applyLook();
@@ -650,10 +732,14 @@ const LD = (() => {
     ui.goal.classList.toggle('met', pct >= 1);
     ui.goal.title = t('ui.goalTitle', { n: r.answers, min: Math.round(r.secs / 60) });
     ui.dueBox.innerHTML = `<b>${due}</b><span>${t('ui.due')}</span>`;
+    missCount();
+    ui.lvl.innerHTML = `<b>${levelText}</b><span><i style="width:${Math.round(levelPct * 100)}%"></i></span>`;
+  }
+
+  function missCount() {
     const n = mistakes().length;
     ui.missBox.hidden = !n || mode === 'mistakes';
     ui.missBox.innerHTML = `<b>${n}</b><span>${t(n === 1 ? 'ui.mistakes.one' : 'ui.mistakes')}</span>`;
-    ui.lvl.innerHTML = `<b>${levelText}</b><span><i style="width:${Math.round(levelPct * 100)}%"></i></span>`;
   }
 
   // ---------- widgets: each resolves when answered; the stage is cleared by the caller ----------

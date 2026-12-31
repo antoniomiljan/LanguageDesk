@@ -70,6 +70,14 @@ button.pill.miss b { color: var(--bad); }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 24%) 1fr minmax(280px, 22%); gap: 14px; }
 aside.panel { padding: 16px 18px; overflow-y: auto; }
 .center { display: flex; flex-direction: column; min-height: 0; }
+.center { position: relative; }
+.stage[hidden], .lookbtn[hidden] { display: none; }
+.lookback > .card { margin: 0; opacity: .92; }
+.lookback > .card button.next { display: none; }
+.lookbar { align-items: center; gap: 10px; margin-bottom: 14px; }
+.lookbar b { color: var(--accent); font-weight: 600; }
+.lookbtn { position: absolute; left: 18px; bottom: 14px; opacity: .7; }
+.lookbtn:hover { opacity: 1; }
 nav.modes { display: flex; gap: 4px; padding: 10px 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 nav.modes button { border: none; border-radius: 10px 10px 0 0; background: transparent; color: var(--dim); padding: 8px 14px 10px; }
 nav.modes button small { margin-left: 6px; font-size: 12px; opacity: .7; }

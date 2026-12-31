@@ -4,6 +4,9 @@ Changes in each release. Each section is also the release's notes on GitHub.
 
 ## Unreleased
 
+- New: look back. ← (or the Back button under the study area) shows the last cards again: a lesson skipped with one
+  Enter too many, or feedback that moved on before you read it. A card you answered wrong by accident can be counted
+  as right from there; its schedule is set as if you had answered it right.
 - New: a kana course on the Japanese desk, for learners who can't read Japanese yet. A new desk asks first; the
   path panel can switch it on or off later. All 211 kana in order, each with a memory hint before its first
   question: hiragana, its voiced forms and blends, small っ, then katakana and ー. Wrong options are look-alikes
