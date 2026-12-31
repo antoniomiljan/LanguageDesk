@@ -50,7 +50,7 @@ const LD = (() => {
   let lang = '', S = null;
   const defaults = () => ({
     v: 1, cards: {}, days: {}, notes: {}, created: Date.now(),
-    settings: { goal: 30, newPerDay: 8, sound: true, rate: 1, voicePick: '', mic: true, off: [], check: hasWhisper ? 'whisper' : 'self', glass: 0.42, log: false },
+    settings: { goal: 30, newPerDay: 8, reviewsPerDay: 200, sound: true, rate: 1, voicePick: '', mic: true, off: [], check: hasWhisper ? 'whisper' : 'self', glass: 0.42, log: false },
   });
   function load(l) {
     lang = l;
@@ -161,6 +161,7 @@ const LD = (() => {
       c = S.cards[id] = { s: Math.min(W[g - 1], W[2]), d: initD(g), reps: 0, lapses: 0, step: 0, last: now, due: now, first: now };
       if (countsAsNew(id)) dayRec().new++;
     } else {
+      if (c.step < 0) dayRec().rev = (dayRec().rev || 0) + 1;
       const days = Math.max(0, (now - c.last) / DAY);
       const r = retrievability(days, c.s);
       c.d = clampD(W[7] * initD(3) + (1 - W[7]) * (c.d - W[6] * (g - 3)));
@@ -196,9 +197,12 @@ const LD = (() => {
   const isDue = (c, now = Date.now()) => c && c.due <= now;
   // "known" means the memory lasts at least three weeks; "learning" means it has been seen
   const level = (c) => !c ? 0 : c.s >= 21 && c.step < 0 ? 3 : c.s >= 4 && c.step < 0 ? 2 : 1;
+  // Past the day's review limit only cards still in their learning steps are due; the rest wait for the next days,
+  // most overdue first, so a backlog after a break is worked off a day's worth at a time.
+  const reviewsLeft = () => !S.settings.reviewsPerDay || (dayRec().rev || 0) < S.settings.reviewsPerDay;
   function dueCards(prefix) {
-    const now = Date.now(), out = [];
-    for (const [id, c] of Object.entries(S.cards)) if (c.due <= now && (!prefix || id.startsWith(prefix))) out.push(id);
+    const now = Date.now(), out = [], reviews = reviewsLeft();
+    for (const [id, c] of Object.entries(S.cards)) if (c.due <= now && (reviews || c.step >= 0) && (!prefix || id.startsWith(prefix))) out.push(id);
     // learning steps first, then the most overdue relative to their interval
     return out.sort((a, b) => {
       const A = S.cards[a], B = S.cards[b];
@@ -745,6 +749,7 @@ const LD = (() => {
       h('h2', {}, t('ui.settings')),
       h('label', {}, t('ui.set.goal'), h('input', { type: 'number', min: 5, max: 300, value: st.goal, onchange: (e) => (st.goal = +e.target.value || 30) })),
       h('label', {}, t('ui.set.newPerDay'), h('input', { type: 'number', min: 0, max: 40, value: st.newPerDay, onchange: (e) => (st.newPerDay = +e.target.value) })),
+      h('label', {}, t('ui.set.reviewsPerDay'), h('input', { type: 'number', min: 0, max: 2000, step: 10, value: st.reviewsPerDay, onchange: (e) => (st.reviewsPerDay = Math.max(0, +e.target.value || 0)) })),
       h('label', {}, t('ui.set.sound'), h('input', { type: 'checkbox', checked: st.sound, onchange: (e) => (st.sound = e.target.checked) })),
       h('h3', {}, t('ui.set.practice')),
       h('label', {}, t('ui.set.mic'), h('input', { type: 'checkbox', checked: st.mic, onchange: (e) => (st.mic = e.target.checked) })),
