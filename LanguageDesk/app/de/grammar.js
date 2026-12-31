@@ -6,7 +6,7 @@ const DE_GRAMMAR = [
     note: 'Endings: ich <b>-e</b>, du <b>-st</b>, er/sie/es <b>-t</b>, wir/sie/Sie <b>-en</b>, ihr <b>-t</b>. Some strong verbs change their vowel for du and er: fahren → du <b>fährst</b>, sehen → er <b>sieht</b>, nehmen → er <b>nimmt</b>.',
     ex: ['Er fährt jeden Tag mit dem Rad.', 'He cycles every day.'], drill: 'verb', slot: 'pres' },
   { id: 'gender', lvl: 'A1', title: 'der, die, das', form: 'der Tisch · die Lampe · das Buch',
-    note: 'Every noun is masculine (<b>der</b>), feminine (<b>die</b>) or neuter (<b>das</b>), and nouns are written with a capital. Some endings tell you: <b>-ung, -heit, -keit, -schaft, -ion</b> are die; <b>-chen, -lein</b> are das; <b>-er</b> for people and tools is often der. Otherwise learn the article with the noun.',
+    note: 'Every noun is masculine (<b>der</b>), feminine (<b>die</b>) or neuter (<b>das</b>), and nouns are written with a capital. Some endings tell you: <b>-ung, -heit, -keit, -schaft, -tät, -ion, -ie</b> and most nouns in <b>-e</b> are die; <b>-chen, -lein, -ment</b> and most nouns in <b>-um</b> are das; <b>-ling, -ismus, -ig, -ist, -or</b> are der, and so are many nouns in <b>-er</b>. Otherwise learn the article with the noun.',
     ex: ['Der Tisch, die Lampe und das Buch sind neu.', 'The table, the lamp and the book are new.'], drill: 'gender' },
   { id: 'v2', lvl: 'A1', title: 'The verb is always second', form: 'Heute gehe ich ins Kino.',
     note: 'In a main clause the verb is in position 2. If something else comes first, the subject moves behind the verb: <i>Heute <b>gehe</b> ich…</i>, never “Heute ich gehe”.',

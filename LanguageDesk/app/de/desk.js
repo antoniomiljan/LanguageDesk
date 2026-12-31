@@ -8,6 +8,30 @@
   // typed without umlauts: ae oe ue ss count as ä ö ü ß (both sides are folded, so "Strasse" = "Straße")
   const fold = (s) => s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
 
+  // The endings that give the gender away, most specific first. How sure each is was counted on the word list
+  // (tests/gender.mjs keeps it so): always = 98% or more, mostly = 85% or more, often = 70% or more.
+  const ENDING_RULES = [
+    ['-ung', /(?<!spr|schw)ung$/, 'f', 'always'], ['-heit', /heit$/, 'f', 'always'], ['-keit', /keit$/, 'f', 'always'],
+    ['-schaft', /schaft$/, 'f', 'always'], ['-tät', /tät$/, 'f', 'always'], ['-enz', /enz$/, 'f', 'always'],
+    ['-erei', /(er|el)ei$/, 'f', 'always'], ['-chen', /(?<![uoa])chen$/, 'n', 'always'], ['-lein', /lein$/, 'n', 'always'],
+    ['-ett', /ett$/, 'n', 'always'], ['-ling', /ling$/, 'm', 'always'], ['-ismus', /ismus$/, 'm', 'always'],
+    ['-ig', /ig$/, 'm', 'always'], ['-eur', /eur$/, 'm', 'always'],
+    ['-ion', /ion$/, 'f', 'mostly'], ['-ik', /ik$/, 'f', 'mostly'], ['-ie', /ie$/, 'f', 'mostly'], ['-ur', /ur$/, 'f', 'mostly'],
+    ['-ment', /ment$/, 'n', 'mostly'], ['-tum', /tum$/, 'n', 'often'], ['-um', /(?<!a)um$/, 'n', 'mostly'],
+    ['-ist', /ist$/, 'm', 'mostly'], ['-or', /or$/, 'm', 'mostly'], ['-ant', /ant$/, 'm', 'mostly'],
+    ['-ich', /ich$/, 'm', 'often'], ['-er', /er$/, 'm', 'often'],
+    ['-e', /[^e]e$/, 'f', 'mostly'],
+  ];
+  const endingRule = (word) => ENDING_RULES.find(([, re]) => re.test(word));
+  function genderHint(w) {
+    const r = 'mfn'.includes(w.g || 'x') && endingRule(w.w);
+    if (!r) return '';
+    const [end, , g, how] = r, art = ART[g];
+    const text = g === w.g ? LD.t(`de.ending.${how}`, { end, art }) : how !== 'often' ? LD.t('de.ending.except', { end, art }) : '';
+    return text ? `<br><span class="dim">${text}</span>` : '';
+  }
+  window.DE = { ENDING_RULES, endingRule, genderHint };
+
   LD.alphaDesk({
     id: 'de', code: 'de-DE', lang: 'de', langName: 'lang.de', native: 'Deutsch', wallpaper: '../wallpapers/german.jpg',
     modes: { study: 'Lernen', sounds: 'Laute', read: 'Lesen', listen: 'Hören', speak: 'Sprechen', forms: 'Formen' },
@@ -247,14 +271,6 @@
         await LD.next(c, { auto: r.ok ? 1100 : 0 });
         return r;
       }
-      // the endings that give the gender away
-      function genderHint(w) {
-        const rules = [[/(ung|heit|keit|schaft|ion|tät|ik|ur|enz|anz)$/, 'f', LD.t('de.hint.f')],
-          [/(chen|lein|ment|um)$/, 'n', LD.t('de.hint.n')], [/(ling|ismus|or)$/, 'm', LD.t('de.hint.m')]];
-        const hit = rules.find(([re, g]) => re.test(w.w) && w.g === g);
-        return hit ? `<br><span class="dim">${hit[2]}</span>` : '';
-      }
-
       // ---------- cases and adjective endings, generated ----------
       const DEF = { nom: { m: 'der', f: 'die', n: 'das' }, akk: { m: 'den', f: 'die', n: 'das' }, dat: { m: 'dem', f: 'der', n: 'dem' } };
       const INDEF = { nom: { m: 'ein', f: 'eine', n: 'ein' }, akk: { m: 'einen', f: 'eine', n: 'ein' }, dat: { m: 'einem', f: 'einer', n: 'einem' } };

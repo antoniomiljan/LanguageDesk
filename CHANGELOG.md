@@ -4,6 +4,9 @@ Changes in each release. Each section is also the release's notes on GitHub.
 
 ## Unreleased
 
+- German: the der/die/das hint after an answer covers more endings (-tät, -enz, -erei, -ie, -ur, -e; -ett, -um, -tum;
+  -ig, -eur, -ist, -ant, -ich, -er) and says how sure each is (always, almost always, often), as counted on the word
+  list. A noun that breaks a sure rule is called an exception (der Junge).
 - Fixed: crude or bodily meanings that the dictionary lists after a word's everyday ones are left out of the German,
   Norwegian, Spanish and French word lists (die Milch no longer also means "white semen of a male fish"). About 20
   words a language; a word whose main meaning is one of these keeps it.

@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.."
 ls LanguageDesk/app/*/data.js >/dev/null 2>&1 || { echo "no word lists: run bash data/fetch-data.sh first" >&2; exit 1; }
 bad=()
-for t in tests/text.mjs tests/meanings.mjs tests/speech/verdicts.mjs tests/progress.mjs tests/schedule.mjs tests/kana.mjs tests/lookback.mjs tests/placement.mjs tests/desks.mjs; do
+for t in tests/text.mjs tests/meanings.mjs tests/speech/verdicts.mjs tests/progress.mjs tests/schedule.mjs tests/kana.mjs tests/gender.mjs tests/lookback.mjs tests/placement.mjs tests/desks.mjs; do
   echo "== $t"
   node "$t" || bad+=("$t")
 done
