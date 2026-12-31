@@ -573,6 +573,8 @@ const LD = (() => {
     const q = new URLSearchParams(location.search);
     if (q.has('wall')) wallpaper = q.get('wall');
     if (wallpaper) document.body.style.setProperty('--wall', `url("${wallpaper}")`);
+    // ?pad=: the margin around the panels in px (default 18), for a host whose other desktop panels use another
+    const pad = q.has('pad') ? Math.max(0, +q.get('pad') || 0) : 18;
     const tabs = h('nav', { class: 'modes' });
     ui = {
       title: h('div', { class: 'brand' }, h('b', {}, native)),
@@ -597,7 +599,7 @@ const LD = (() => {
       const full = innerHeight >= screen.height - 2, sc = screen;
       const top = full ? Math.max(0, (sc.availTop || 0) - screenY) : 0, left = full ? Math.max(0, (sc.availLeft || 0) - screenX) : 0;
       const bottom = full ? Math.max(0, sc.height - sc.availHeight - top) : 0, right = full ? Math.max(0, sc.width - sc.availWidth - left) : 0;
-      const z = S.settings.zoom || 1, px = (n) => `${Math.round((18 + n) / z)}px`;   // the body is zoomed, the taskbar isn't
+      const z = S.settings.zoom || 1, px = (n) => `${Math.round((pad + n) / z)}px`;   // the body is zoomed, the taskbar isn't
       document.body.style.padding = `${px(top)} ${px(right)} ${px(bottom)} ${px(left)}`;
       document.body.classList.toggle('narrow', innerWidth / z < 1300);
     };
