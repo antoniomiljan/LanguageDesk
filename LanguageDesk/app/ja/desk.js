@@ -9,6 +9,7 @@
 (async () => {
   const { h, $, shuffle, pick, sleep } = LD;
   const S = LD.load('ja');
+  LD.offerPractice('write');
   S.notes.kod = S.notes.kod || {};
   // the light theme needs a denser glass than the dark desks to keep text readable over dark wallpapers (set once)
   if (!S.notes.lightGlass) { S.notes.lightGlass = 1; S.settings.glass = 0.5; }
@@ -591,7 +592,7 @@
       const m = id.match(/^w:(\d+):read$/);
       if (m && c.step < 0 && c.s >= 3 && !wordCard(+m[1], 'recall')) return () => recallTask(W[+m[1]]);
     }
-    const c = writeKanji()[0];
+    const c = LD.practice('write') && writeKanji()[0];
     return c ? () => writeTask(c) : null;
   }
   function taskFor(id) {
@@ -602,9 +603,10 @@
   }
   let practiceTurn = 0;
   let studyN = 0;
+  const KIND = new Map([[readingTask, 'read'], [listeningTask, 'listen'], [shadowTask, 'speak']]);
   function nextStudy() {
     if (LV.needsSetup()) return LV.setupTask;
-    const due = LD.dueCards();
+    const due = LD.dueCards().filter((id) => !id.endsWith(':write') || LD.practice('write'));
     if (due.length) return taskFor(due[0]);
     const chk = studyN++ % 4 === 0 && LV.nextCheck();
     if (chk) return () => LV.checkTask(chk);
@@ -615,7 +617,8 @@
     }
     const up = upgrades();
     if (up) return up;
-    const list = [readingTask, listeningTask, readingTask, LD.canSpeak() ? shadowTask : listeningTask];
+    const list = [readingTask, listeningTask, readingTask, shadowTask].filter((f) => LD.practice(KIND.get(f)));
+    if (!list.length) return () => emptyNotice(LD.t('ui.practiceOff'));
     return list[practiceTurn++ % list.length];
   }
   // kanji mode: due kanji first, then kanji from words already met, then the next kanji of the current band

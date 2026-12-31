@@ -496,6 +496,7 @@
       if (kind === 'g') return L.drillCards[key] || (() => grammarDrill(GRAMMAR.find((g) => g.id === key)));
     }
     let turn = 0, studyN = 0;
+    const KIND = new Map([[readingTask, 'read'], [listeningTask, 'listen'], [dictationTask, 'listen'], [pairTask, 'listen'], [shadowTask, 'speak']]);
     function nextStudy() {
       if (LV.needsSetup()) return LV.setupTask;
       if (P.welcome && !S.notes.welcome) return welcomeTask;
@@ -521,7 +522,8 @@
       }
       const up = upgrades();
       if (up) return up;
-      const list = L.fillers().map((f) => (f === shadowTask && !LD.canSpeak() ? readingTask : f));
+      const list = L.fillers().filter((f) => !KIND.has(f) || LD.practice(KIND.get(f)));
+      if (!list.length) return L.formsNext();
       return list[turn++ % list.length];
     }
     function nextFor(m) {

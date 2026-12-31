@@ -50,7 +50,7 @@ const LD = (() => {
   let lang = '', S = null;
   const defaults = () => ({
     v: 1, cards: {}, days: {}, notes: {}, created: Date.now(),
-    settings: { goal: 30, newPerDay: 8, sound: true, rate: 1, voicePick: '', mic: true, check: hasWhisper ? 'whisper' : 'self', glass: 0.42, log: false },
+    settings: { goal: 30, newPerDay: 8, sound: true, rate: 1, voicePick: '', mic: true, off: [], check: hasWhisper ? 'whisper' : 'self', glass: 0.42, log: false },
   });
   function load(l) {
     lang = l;
@@ -292,6 +292,10 @@ const LD = (() => {
     return S.settings.check === 'cloud' ? !!Recognition : S.settings.check === 'whisper' && hasWhisper;
   }
   function canSpeak() { return S.settings.mic && !!navigator.mediaDevices; }
+  // Practice kinds Learn may mix in; the tabs offer every kind regardless. Speaking follows the microphone setting.
+  const practiceKinds = ['listen', 'read'];
+  function offerPractice(kind) { if (!practiceKinds.includes(kind)) practiceKinds.push(kind); }
+  function practice(kind) { return kind === 'speak' ? canSpeak() : !S.settings.off.includes(kind); }
   // check (offline only): texts to score against the recording, or { texts, skip }; the answer list then has .fit (whisper.js)
   function hear(code, ms = 6000, hint = '', check = []) {
     if (S.settings.check === 'whisper') return whisperHear(code, ms, hint, check);
@@ -742,7 +746,11 @@ const LD = (() => {
       h('label', {}, t('ui.set.goal'), h('input', { type: 'number', min: 5, max: 300, value: st.goal, onchange: (e) => (st.goal = +e.target.value || 30) })),
       h('label', {}, t('ui.set.newPerDay'), h('input', { type: 'number', min: 0, max: 40, value: st.newPerDay, onchange: (e) => (st.newPerDay = +e.target.value) })),
       h('label', {}, t('ui.set.sound'), h('input', { type: 'checkbox', checked: st.sound, onchange: (e) => (st.sound = e.target.checked) })),
+      h('h3', {}, t('ui.set.practice')),
       h('label', {}, t('ui.set.mic'), h('input', { type: 'checkbox', checked: st.mic, onchange: (e) => (st.mic = e.target.checked) })),
+      ...practiceKinds.map((k) => h('label', {}, t(`ui.set.practice.${k}`), h('input', { type: 'checkbox', checked: !st.off.includes(k),
+        onchange: (e) => (st.off = e.target.checked ? st.off.filter((x) => x !== k) : [...st.off, k]) }))),
+      h('p', { class: 'dim' }, t('ui.set.practiceNote')),
       h('label', {}, t('ui.set.check'), h('select', { onchange: (e) => { st.check = e.target.value; if (st.check === 'whisper') whisperLoad(); } },
         h('option', { value: 'self', selected: st.check !== 'cloud' && st.check !== 'whisper' }, t('ui.set.checkSelf')),
         hasWhisper ? h('option', { value: 'whisper', selected: st.check === 'whisper' }, t('ui.set.checkWhisper')) : '',
@@ -771,7 +779,7 @@ const LD = (() => {
     h, $, shuffle, pick, sleep, data, strokes, strokesFor, dataReady, get DATA() { return DATA; },
     load, save, get S() { return S; }, today, dayRec, streak, answered, active,
     grade, newRule, card, isDue, level, dueCards, newToday, retrievability, DAY,
-    on, emit, say, voices, hear, canListen, canSpeak, selfCheck, mic, recordPitch, log, logUpdate,
+    on, emit, say, voices, hear, canListen, canSpeak, offerPractice, practice, selfCheck, mic, recordPitch, log, logUpdate,
     frame, setMode, hud, keys, choice, typeIn, builder, next, rate, speakBtn, gradeOf,
     heatmap, section, settingsDialog, text, t, langName, get ui() { return ui; },
   };

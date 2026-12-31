@@ -10,6 +10,7 @@
 (async () => {
   const { h, $, shuffle, pick, sleep } = LD;
   const S = LD.load('zh');
+  LD.offerPractice('write');
   S.notes.lessons = S.notes.lessons || {};
   S.notes.toneHist = S.notes.toneHist || [];
   S.notes.cod = S.notes.cod || {};
@@ -780,7 +781,7 @@
       const m = id.match(/^w:(\d+):read$/);
       if (m && c.step < 0 && c.s >= 3 && !wordCard(+m[1], 'recall')) return () => recallTask(W[+m[1]]);
     }
-    const ch = writeChars()[0];
+    const ch = LD.practice('write') && writeChars()[0];
     return ch ? () => writeTask(ch) : null;
   }
   function taskFor(id) {
@@ -793,12 +794,13 @@
   }
   let practiceTurn = 0;
   let studyN = 0;
+  const KIND = new Map([[readingTask, 'read'], [listeningTask, 'listen'], [tonePairTask, 'listen'], [shadowTask, 'speak']]);
   function nextStudy() {
     if (LV.needsSetup()) return LV.setupTask;
     // the tone lessons come first for a beginner; starting higher they're in the Tones tab
     const lesson = beginner() && LESSONS.slice(0, 3).find((l) => !S.notes.lessons[l.id]);
     if (lesson) return () => lessonTask(lesson);
-    const due = LD.dueCards();
+    const due = LD.dueCards().filter((id) => !id.endsWith(':write') || LD.practice('write'));
     if (due.length) return taskFor(due[0]);
     const g = grammarDue();
     if (g) return () => grammarIntro(g);
@@ -811,7 +813,8 @@
     }
     const up = upgrades();
     if (up) return up;
-    const list = [readingTask, listeningTask, tonePairTask, readingTask, LD.canSpeak() ? shadowTask : listeningTask];
+    const list = [readingTask, listeningTask, tonePairTask, readingTask, shadowTask].filter((f) => LD.practice(KIND.get(f)));
+    if (!list.length) return () => emptyNotice(LD.t('ui.practiceOff'));
     return list[practiceTurn++ % list.length];
   }
   function nextFor(m) {
