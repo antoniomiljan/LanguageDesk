@@ -155,10 +155,33 @@ const LD = (() => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
   function dayRec(d = today()) { return (S.days[d] = S.days[d] || { answers: 0, right: 0, new: 0, secs: 0 }); }
+  // Rest days: weekdays off (S.notes.rest, each change dated, so a past day keeps the plan it had then) and single
+  // days off (S.notes.daysOff). A rest day neither breaks the streak nor adds to it, unless studied to the goal.
+  const REST_MAX = 3;
+  const weekday = (d) => new Date(d + 'T12:00:00').getDay();
+  function restPlan(d = today()) {
+    let days = [];
+    for (const e of S.notes.rest || []) if (e.from <= d) days = e.days;
+    return days;
+  }
+  function setRestPlan(days) {
+    const from = today();
+    S.notes.rest = [...(S.notes.rest || []).filter((e) => e.from !== from), { from, days: days.slice(0, REST_MAX) }];
+  }
+  function dayOff(d, on) {
+    const off = (S.notes.daysOff ||= {});
+    if (on) off[d] = 1; else delete off[d];
+    for (const k of Object.keys(off)) if (k < today(Date.now() - 400 * DAY)) delete off[k];
+  }
+  function resting(d = today()) { return !!S.notes.daysOff?.[d] || restPlan(d).includes(weekday(d)); }
   function streak() {
+    const first = Object.keys(S.days).sort()[0];
     let n = 0, t = Date.now();
     if (!goalMet(today(t))) t -= DAY;     // today isn't over yet
-    while (goalMet(today(t))) { n++; t -= DAY; }
+    for (let d = today(t); first && d >= first; t -= DAY, d = today(t)) {
+      if (goalMet(d)) n++;
+      else if (!resting(d)) break;
+    }
     return n;
   }
   function goalMet(d) { const r = S.days[d]; return !!r && r.answers >= S.settings.goal; }
@@ -726,8 +749,9 @@ const LD = (() => {
   }
   function hud({ due, levelText, levelPct }) {
     const r = dayRec(), goal = S.settings.goal, pct = Math.min(1, r.answers / goal);
-    const st = streak() + (goalMet(today()) ? 0 : 0);
-    ui.streak.innerHTML = `<b>${st}</b><span>${t(st === 1 ? 'ui.streak.one' : 'ui.streak')}</span>`;
+    const st = streak(), rest = resting() && !goalMet(today());
+    ui.streak.innerHTML = `<b>${st}</b><span>${t(st === 1 ? 'ui.streak.one' : 'ui.streak')}${rest ? ` · ${t('ui.restDay')}` : ''}</span>`;
+    ui.streak.classList.toggle('rest', rest);
     ui.goal.innerHTML = `<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" class="track"/><circle cx="22" cy="22" r="18" class="fill" style="stroke-dasharray:${(pct * 113.1).toFixed(1)} 113.1"/></svg><span><b>${r.answers}</b>/${goal}</span>`;
     ui.goal.classList.toggle('met', pct >= 1);
     ui.goal.title = t('ui.goalTitle', { n: r.answers, min: Math.round(r.secs / 60) });
@@ -912,7 +936,8 @@ const LD = (() => {
       const d = today(ms + DAY_START_HOUR * 3600e3), r = S.days[d];
       const n = r ? r.answers : 0;
       const lvl = n === 0 ? 0 : n < S.settings.goal / 2 ? 1 : n < S.settings.goal ? 2 : n < S.settings.goal * 2 ? 3 : 4;
-      box.append(h('i', { class: `h${lvl}`, title: t(r ? 'ui.dayTitle' : 'ui.dayTitleNone', { day: d, n, min: r ? Math.round(r.secs / 60) : 0 }) }));
+      const rest = !goalMet(d) && resting(d);
+      box.append(h('i', { class: `h${lvl}${rest ? ' rest' : ''}`, title: t(r ? 'ui.dayTitle' : 'ui.dayTitleNone', { day: d, n, min: r ? Math.round(r.secs / 60) : 0 }) + (rest ? ` · ${t('ui.restDay')}` : '') }));
     }
     return box;
   }
@@ -921,6 +946,21 @@ const LD = (() => {
   function text(table) { Object.assign(TEXT, table); }
   function t(key, vars = {}) { return String(TEXT[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)); }
   function section(title, ...kids) { return h('div', { class: 'sec' }, h('h3', {}, title), ...kids); }
+
+  // the weekdays, Monday first, named in the interface language; at most REST_MAX can be on
+  function restPicker() {
+    const plan = new Set(restPlan()), fmt = new Intl.DateTimeFormat('en', { weekday: 'short' });
+    const row = h('div', { class: 'row restdays' });
+    for (const wd of [1, 2, 3, 4, 5, 6, 0]) {
+      const name = fmt.format(new Date(2024, 0, wd === 0 ? 7 : wd, 12));   // 2024-01-01 was a Monday
+      row.append(h('button', { class: `small${plan.has(wd) ? ' on' : ''}`, 'aria-pressed': String(plan.has(wd)), onclick: (e) => {
+        if (plan.has(wd)) plan.delete(wd); else if (plan.size < REST_MAX) plan.add(wd); else return;
+        e.currentTarget.classList.toggle('on', plan.has(wd)); e.currentTarget.setAttribute('aria-pressed', String(plan.has(wd)));
+        setRestPlan([...plan]);
+      } }, name));
+    }
+    return row;
+  }
 
   function settingsDialog() {
     const st = S.settings;
@@ -931,6 +971,13 @@ const LD = (() => {
       h('label', {}, t('ui.set.newPerDay'), h('input', { type: 'number', min: 0, max: 40, value: st.newPerDay, onchange: (e) => (st.newPerDay = +e.target.value) })),
       h('label', {}, t('ui.set.reviewsPerDay'), h('input', { type: 'number', min: 0, max: 2000, step: 10, value: st.reviewsPerDay, onchange: (e) => (st.reviewsPerDay = Math.max(0, +e.target.value || 0)) })),
       h('label', {}, t('ui.set.sound'), h('input', { type: 'checkbox', checked: st.sound, onchange: (e) => (st.sound = e.target.checked) })),
+      h('h3', {}, t('ui.set.rest')),
+      restPicker(),
+      h('label', {}, t('ui.set.offToday'), h('input', { type: 'checkbox', checked: !!S.notes.daysOff?.[today()], disabled: goalMet(today()),
+        onchange: (e) => dayOff(today(), e.target.checked) })),
+      h('label', {}, t('ui.set.offTomorrow'), h('input', { type: 'checkbox', checked: !!S.notes.daysOff?.[today(Date.now() + DAY)],
+        onchange: (e) => dayOff(today(Date.now() + DAY), e.target.checked) })),
+      h('p', { class: 'dim' }, t('ui.set.restNote', { n: REST_MAX })),
       h('h3', {}, t('ui.set.practice')),
       h('label', {}, t('ui.set.mic'), h('input', { type: 'checkbox', checked: st.mic, onchange: (e) => (st.mic = e.target.checked) })),
       ...practiceKinds.map((k) => h('label', {}, t(`ui.set.practice.${k}`), h('input', { type: 'checkbox', checked: !st.off.includes(k),
@@ -973,7 +1020,7 @@ const LD = (() => {
 
   return {
     h, $, shuffle, pick, sleep, data, strokes, strokesFor, dataReady, get DATA() { return DATA; },
-    load, save, get S() { return S; }, today, dayRec, streak, answered, active,
+    load, save, get S() { return S; }, today, dayRec, streak, resting, answered, active,
     grade, newRule, card, isDue, level, dueCards, newToday, retrievability, DAY,
     on, emit, say, voices, hear, canListen, canSpeak, offerPractice, practice, selfCheck, mic, recordPitch, log, logUpdate,
     frame, setMode, hud, keys, choice, typeIn, builder, next, rate, speakBtn, gradeOf,

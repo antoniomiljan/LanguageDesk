@@ -135,6 +135,10 @@ input.answer.close { border-color: var(--close); }
 /* ---- heatmap ---- */
 .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; }
 .heat i { width: 100%; aspect-ratio: 1; border-radius: 3px; background: var(--faint); }
+.heat i.rest { background: transparent; outline: 1px dashed var(--line); outline-offset: -1px; }
+.restdays { gap: 4px; flex-wrap: wrap; }
+.restdays button.on { background: var(--glass2); border-color: var(--accent); color: var(--ink); }
+.pill.streak.rest span { color: var(--dim); }
 .heat .h1 { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .heat .h2 { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .heat .h3 { background: var(--accent); }

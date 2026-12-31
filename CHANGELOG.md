@@ -4,6 +4,9 @@ Changes in each release. Each section is also the release's notes on GitHub.
 
 ## Unreleased
 
+- New: rest days. In settings, pick up to three weekdays off, or take today or tomorrow off. On a rest day the streak
+  neither breaks nor grows, unless you reach the goal anyway; the header says "rest day" and the calendar marks it.
+  A change to the weekdays counts from the day it is made.
 - German: a der · die · das section in the right panel shows how often you pick the right article for each gender,
   over your last 40 answers of each (the der/die/das cards and nouns typed with their article), and names the gender
   most of your mistakes are on.
