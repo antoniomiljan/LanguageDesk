@@ -819,6 +819,7 @@
   }
   function nextFor(m) {
     if (m === 'study') return nextStudy();
+    if (m === 'mistakes') { const id = LD.nextMistake(); return id ? taskFor(id) || (() => LD.sleep(0)) : LD.roundDone; }
     if (m === 'tones') {
       if (!S.notes.lessons.speak) return () => lessonTask(LESSONS[3]);
       const r = Math.random();

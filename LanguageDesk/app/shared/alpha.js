@@ -528,6 +528,7 @@
     }
     function nextFor(m) {
       if (m === 'study') return nextStudy();
+      if (m === 'mistakes') { const id = LD.nextMistake(); return id ? taskFor(id) || (() => LD.sleep(0)) : LD.roundDone; }
       if (m === 'sounds') {
         if (!S.notes.lessons.speak && LD.canSpeak()) return () => lessonTask(LESSONS[3]);
         return Math.random() < 0.6 || !LD.canSpeak() ? pairTask : sayWordTask;

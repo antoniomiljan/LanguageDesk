@@ -635,6 +635,7 @@
   }
   function nextFor(m) {
     if (m === 'study') return nextStudy();
+    if (m === 'mistakes') { const id = LD.nextMistake(); return id ? taskFor(id) || (() => LD.sleep(0)) : LD.roundDone; }
     if (m === 'kanji') return nextKanji();
     if (m === 'read') return readingTask;
     if (m === 'listen') return listeningTask;

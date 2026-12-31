@@ -87,7 +87,10 @@ const LD = (() => {
     for (const f of PLACED) if (N[f]) N[f] = Object.fromEntries(Object.entries(N[f]).map(([k, t]) => [place(k), t]).filter(([i]) => i != null));
     for (const f of PLACED_BY_DAY) if (N[f]) N[f] = Object.fromEntries(Object.entries(N[f]).map(([d, k]) => [d, place(k)]).filter(([, i]) => i != null));
     if (N.queue) N.queue = N.queue.map(place).filter((i) => i != null);
+    if (N.missed) N.missed = byId(N.missed, (id) => { const j = id.lastIndexOf(':'), i = place(id.slice(2, j)); return i == null ? null : `w:${i}${id.slice(j)}`; });
   }
+  // a map keyed by card id, with word ids converted by f (null drops the entry)
+  const byId = (o, f) => Object.fromEntries(Object.entries(o).map(([id, v]) => [id.startsWith('w:') ? f(id) : id, v]).filter(([id]) => id != null));
   function stored() {
     // before the word list has arrived, S is still as it was saved
     if (!placeOf) return JSON.stringify(S);
@@ -102,6 +105,7 @@ const LD = (() => {
     for (const f of PLACED) if (N[f]) N[f] = Object.fromEntries(Object.entries(N[f]).map(([i, t]) => [key(i), t]).filter(([k]) => k != null));
     for (const f of PLACED_BY_DAY) if (N[f]) N[f] = Object.fromEntries(Object.entries(N[f]).map(([d, i]) => [d, key(i)]).filter(([, k]) => k != null));
     if (N.queue) N.queue = N.queue.map(key).filter((k) => k != null);
+    if (N.missed) N.missed = byId(N.missed, (id) => { const m = id.match(/^w:(\d+)(:.+)$/); return m && key(+m[1]) != null ? `w:${key(+m[1])}${m[2]}` : null; });
     delete N.next;    // only a shortcut past words already learned: worked out again from the start
     return JSON.stringify(Object.assign({}, S, { v: 2, cards: Object.assign({}, lost, cards), notes: N }));
   }
@@ -157,6 +161,13 @@ const LD = (() => {
   function grade(id, g) {
     const now = Date.now();
     let c = S.cards[id];
+    if (g === 1) missed(id);
+    if (round && round.cur === id) {
+      round.cur = null;
+      if (g >= 3) { round.right++; delete S.notes.missed[id]; }
+      // extra practice: a card that wasn't due keeps its schedule
+      if (c && c.due > now) { save(); return c; }
+    }
     if (!c) {
       c = S.cards[id] = { s: Math.min(W[g - 1], W[2]), d: initD(g), reps: 0, lapses: 0, step: 0, last: now, due: now, first: now };
       if (countsAsNew(id)) dayRec().new++;
@@ -191,6 +202,35 @@ const LD = (() => {
     save();
     return c;
   }
+  // ---------- mistakes ----------
+  // Cards answered wrong in the last 7 days, newest first. A round plays each once; right in the round takes it
+  // off the list, otherwise it leaves after a week.
+  const WEEK = 7 * DAY;
+  function missed(id) {
+    const m = (S.notes.missed = S.notes.missed || {}), now = Date.now();
+    m[id] = now;
+    for (const [k, at] of Object.entries(m)) if (at < now - WEEK) delete m[k];
+  }
+  function mistakes() {
+    const since = Date.now() - WEEK;
+    return Object.entries(S.notes.missed || {}).filter(([id, at]) => at >= since && S.cards[id]).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  }
+  let round = null;
+  function nextMistake() {
+    if (!round) return null;
+    round.cur = round.queue.shift() || null;
+    return round.cur;
+  }
+  async function roundDone() {
+    const r = round || { right: 0, n: 0 };
+    round = null;
+    const c = h('div', { class: 'card' }, h('div', { class: 'kind' }, t('ui.mistakes.kind')),
+      h('h2', {}, t('ui.mistakes.done', { right: r.right, n: r.n })), h('p', { class: 'dim' }, t('ui.mistakes.after')));
+    ui.stage.append(c);
+    await next(c, { label: t('ui.mistakes.back') });
+    emit('mode', 'study');
+  }
+
   // only new vocabulary counts toward the daily limit (not drills like tone pairs or a word's second skill)
   let countsAsNew = (id) => /^w:\d+:(listen)$/.test(id) || /^w:[^:]+$/.test(id);
   function newRule(f) { countsAsNew = f; }
@@ -516,13 +556,14 @@ const LD = (() => {
       title: h('div', { class: 'brand' }, h('b', {}, native)),
       streak: h('div', { class: 'pill streak' }), goal: h('div', { class: 'goalring' }),
       dueBox: h('div', { class: 'pill' }), lvl: h('div', { class: 'pill level' }),
+      missBox: h('button', { class: 'pill miss', hidden: true, title: t('ui.mistakes.title'), onclick: () => emit('mode', 'mistakes') }),
       clock: h('div', { class: 'clock' }), tabs,
       stage: h('section', { class: 'stage' }),
       left: h('aside', { class: 'panel left' }), right: h('aside', { class: 'panel right' }),
     };
     const gear = h('button', { class: 'ghost gear', title: t('ui.settings'), onclick: () => settingsDialog() }, '⚙');
     document.body.append(
-      h('header', { class: 'top panel' }, ui.title, ui.streak, ui.goal, ui.dueBox, ui.lvl, h('div', { class: 'grow' }), ui.clock, gear),
+      h('header', { class: 'top panel' }, ui.title, ui.streak, ui.goal, ui.dueBox, ui.missBox, ui.lvl, h('div', { class: 'grow' }), ui.clock, gear),
       h('main', {}, ui.left, h('div', { class: 'center panel' }, tabs, ui.stage), ui.right),
     );
     document.title = title;
@@ -564,7 +605,15 @@ const LD = (() => {
     applyGlass();
     fitLayout();
   }
-  function setMode(id) { ui.tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === id)); }
+  let mode = '';
+  function setMode(id) {
+    // a mistakes round takes this week's list as it stands when it starts; leaving the round ends it
+    if (id === 'mistakes' && mode !== 'mistakes') { const q = mistakes(); round = { queue: q, n: q.length, right: 0, cur: null }; }
+    if (id !== 'mistakes') round = null;
+    mode = id;
+    if (id === 'mistakes') ui.missBox.hidden = true;
+    ui.tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === id));
+  }
   function hud({ due, levelText, levelPct }) {
     const r = dayRec(), goal = S.settings.goal, pct = Math.min(1, r.answers / goal);
     const st = streak() + (goalMet(today()) ? 0 : 0);
@@ -573,6 +622,9 @@ const LD = (() => {
     ui.goal.classList.toggle('met', pct >= 1);
     ui.goal.title = t('ui.goalTitle', { n: r.answers, min: Math.round(r.secs / 60) });
     ui.dueBox.innerHTML = `<b>${due}</b><span>${t('ui.due')}</span>`;
+    const n = mistakes().length;
+    ui.missBox.hidden = !n || mode === 'mistakes';
+    ui.missBox.innerHTML = `<b>${n}</b><span>${t(n === 1 ? 'ui.mistakes.one' : 'ui.mistakes')}</span>`;
     ui.lvl.innerHTML = `<b>${levelText}</b><span><i style="width:${Math.round(levelPct * 100)}%"></i></span>`;
   }
 
@@ -803,6 +855,6 @@ const LD = (() => {
     grade, newRule, card, isDue, level, dueCards, newToday, retrievability, DAY,
     on, emit, say, voices, hear, canListen, canSpeak, offerPractice, practice, selfCheck, mic, recordPitch, log, logUpdate,
     frame, setMode, hud, keys, choice, typeIn, builder, next, rate, speakBtn, gradeOf,
-    heatmap, section, settingsDialog, text, t, langName, get ui() { return ui; },
+    heatmap, section, settingsDialog, mistakes, nextMistake, roundDone, text, t, langName, get ui() { return ui; },
   };
 })();

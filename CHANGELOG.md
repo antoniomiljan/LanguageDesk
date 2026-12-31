@@ -12,6 +12,8 @@ Changes in each release. Each section is also the release's notes on GitHub.
   at a time, most overdue first, instead of all at once; words still being learned are never held back.
 - New: text size (100 to 150%) and high contrast in Settings. A large text size on a smaller screen moves the side
   columns under the study area, as a small screen does.
+- New: a mistakes round. The header shows how many cards you answered wrong this week; click it to go over each
+  once. Those you get right come off the list, and cards that weren't due keep their schedule.
 - New: a Spanish desk, A1 to C1. The 8,000 most used words with el / la, verbs in four tenses, adjective
   agreement, the sounds and the stress rules, and the offline speaking check.
 - The offline speaking check is about twice as fast, using several CPU cores.
