@@ -4,6 +4,9 @@ Changes in each release. Each section is also the release's notes on GitHub.
 
 ## Unreleased
 
+- New: rounds. Set a round length in settings (10 to 50 answers, or 5 to 20 minutes of study time); off by default.
+  A round ends with its answers, share right and time, then "One more round" or "Done for now". A counter under
+  the study area shows how far the round is, and half an hour away starts a fresh one.
 - New: rest days. In settings, pick up to three weekdays off, or take today or tomorrow off. On a rest day the streak
   neither breaks nor grows, unless you reach the goal anyway; the header says "rest day" and the calendar marks it.
   A change to the weekdays counts from the day it is made.

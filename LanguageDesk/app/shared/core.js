@@ -50,7 +50,7 @@ const LD = (() => {
   let lang = '', S = null;
   const defaults = () => ({
     v: 1, cards: {}, days: {}, notes: {}, created: Date.now(),
-    settings: { goal: 30, newPerDay: 8, reviewsPerDay: 200, sound: true, rate: 1, voicePick: '', mic: true, off: [], check: hasWhisper ? 'whisper' : 'self', glass: 0.42, zoom: 1, contrast: false, log: false },
+    settings: { goal: 30, newPerDay: 8, reviewsPerDay: 200, sound: true, rate: 1, voicePick: '', mic: true, off: [], check: hasWhisper ? 'whisper' : 'self', glass: 0.42, zoom: 1, contrast: false, log: false, round: '' },
   });
   function load(l) {
     lang = l;
@@ -188,11 +188,12 @@ const LD = (() => {
   function answered(ok) {
     const r = dayRec(); r.answers++; if (ok) r.right++;
     shown.answers.push(ok);
+    sess.answers++; if (ok) sess.right++; sess.last = Date.now(); roundInfo();
     save(); emit('progress');
   }
   // active study time: counted while the page is visible and something was answered in the last 2 minutes
   let lastActive = 0;
-  setInterval(() => { if (!document.hidden && Date.now() - lastActive < 120e3 && S) { dayRec().secs += 5; save(); } }, 5000);
+  setInterval(() => { if (!document.hidden && Date.now() - lastActive < 120e3 && S) { dayRec().secs += 5; sess.secs += 5; roundInfo(); save(); } }, 5000);
   function active() { lastActive = Date.now(); }
 
   // ---------- FSRS-4.5 scheduling ----------
@@ -258,7 +259,7 @@ const LD = (() => {
   let shown = { grades: [], answers: [] }, fixing = false;
   const past = [];
   function keepCard(node) {
-    if (node.classList?.contains('card') && node.querySelector('button.next')) past.push({ node, ...shown });
+    if (node.classList?.contains('card') && !node.classList.contains('rounddone') && node.querySelector('button.next')) past.push({ node, ...shown });
     if (past.length > 20) past.shift();
     shown = { grades: [], answers: [] };
   }
@@ -355,6 +356,47 @@ const LD = (() => {
     ui.stage.append(c);
     await next(c, { label: t('ui.mistakes.back') });
     emit('mode', 'study');
+  }
+
+  // ---------- rounds ----------
+  // settings.round: 'c20' = rounds of 20 answers, 'm10' = of 10 minutes of study time, '' = no rounds. The desks
+  // call roundBreak() before each card; a round that is over ends with its numbers and "one more round". Half an
+  // hour without an answer starts a new round.
+  const ROUNDS = ['', 'c10', 'c20', 'c30', 'c50', 'm5', 'm10', 'm15', 'm20'];
+  const newSess = () => ({ answers: 0, right: 0, secs: 0, last: Date.now() });
+  let sess = newSess();
+  function roundSize() {
+    const m = /^([cm])(\d+)$/.exec(S.settings.round || '');
+    return m ? { kind: m[1], n: +m[2] } : null;
+  }
+  function roundInfo() {
+    const size = roundSize(), box = ui && ui.roundBox;
+    if (!box) return;
+    box.hidden = !size || mode === 'mistakes';
+    if (size) box.textContent = size.kind === 'c' ? t('ui.round.cards', { n: Math.min(sess.answers, size.n), of: size.n })
+      : t('ui.round.min', { n: Math.min(size.n, Math.floor(sess.secs / 60)), of: size.n });
+  }
+  async function roundBreak() {
+    if (Date.now() - sess.last > 30 * 60e3) sess = newSess();
+    const size = roundSize();
+    roundInfo();
+    if (!size || mode === 'mistakes' || (size.kind === 'c' ? sess.answers : sess.secs / 60) < size.n) return;
+    const pct = sess.answers ? Math.round(100 * sess.right / sess.answers) : 0;
+    const c = h('div', { class: 'card rounddone' }, h('div', { class: 'kind' }, t('ui.round.kind')),
+      h('h2', {}, t('ui.round.done', { n: sess.answers, pct, min: Math.max(1, Math.round(sess.secs / 60)) })),
+      h('p', { class: 'dim' }, t('ui.round.today', { n: dayRec().answers, goal: S.settings.goal })));
+    ui.stage.replaceChildren(c);
+    const stop = h('button', { class: 'ghost' }, t('ui.round.stop'));
+    const more = next(c, { label: t('ui.round.more') });
+    c.lastElementChild.prepend(stop);
+    const stopped = await Promise.race([more.then(() => false), new Promise((r) => stop.addEventListener('click', () => r(true)))]);
+    if (stopped) {
+      keys(null);
+      c.replaceChildren(h('div', { class: 'kind' }, t('ui.round.kind')), h('h2', {}, t('ui.round.rest')), h('p', { class: 'dim' }, t('ui.round.restNote')));
+      await next(c, { label: t('ui.round.start') });
+    }
+    sess = newSess();
+    roundInfo();
   }
 
   // only new vocabulary counts toward the daily limit (not drills like tone pairs or a word's second skill)
@@ -699,6 +741,8 @@ const LD = (() => {
       h('main', {}, ui.left, h('div', { class: 'center panel' }, tabs, ui.stage), ui.right),
     );
     lookBack(ui.stage.parentElement);
+    ui.roundBox = h('span', { class: 'roundinfo', hidden: true });
+    ui.stage.parentElement.append(ui.roundBox);
     document.title = title;
     applyGlass();
     applyLook();
@@ -970,6 +1014,8 @@ const LD = (() => {
       h('label', {}, t('ui.set.goal'), h('input', { type: 'number', min: 5, max: 300, value: st.goal, onchange: (e) => (st.goal = +e.target.value || 30) })),
       h('label', {}, t('ui.set.newPerDay'), h('input', { type: 'number', min: 0, max: 40, value: st.newPerDay, onchange: (e) => (st.newPerDay = +e.target.value) })),
       h('label', {}, t('ui.set.reviewsPerDay'), h('input', { type: 'number', min: 0, max: 2000, step: 10, value: st.reviewsPerDay, onchange: (e) => (st.reviewsPerDay = Math.max(0, +e.target.value || 0)) })),
+      h('label', {}, t('ui.set.round'), h('select', { onchange: (e) => { st.round = e.target.value; sess = newSess(); roundInfo(); } },
+        ROUNDS.map((r) => h('option', { value: r, selected: (st.round || '') === r }, r ? t(r[0] === 'c' ? 'ui.set.roundCards' : 'ui.set.roundMin', { n: r.slice(1) }) : t('ui.set.roundOff'))))),
       h('label', {}, t('ui.set.sound'), h('input', { type: 'checkbox', checked: st.sound, onchange: (e) => (st.sound = e.target.checked) })),
       h('h3', {}, t('ui.set.rest')),
       restPicker(),
@@ -1020,7 +1066,7 @@ const LD = (() => {
 
   return {
     h, $, shuffle, pick, sleep, data, strokes, strokesFor, dataReady, get DATA() { return DATA; },
-    load, save, get S() { return S; }, today, dayRec, streak, resting, answered, active,
+    load, save, get S() { return S; }, today, dayRec, streak, resting, answered, active, roundBreak, get round() { return sess; },
     grade, newRule, card, isDue, level, dueCards, newToday, retrievability, DAY,
     on, emit, say, voices, hear, canListen, canSpeak, offerPractice, practice, selfCheck, mic, recordPitch, log, logUpdate,
     frame, setMode, hud, keys, choice, typeIn, builder, next, rate, speakBtn, gradeOf,

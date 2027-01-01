@@ -840,6 +840,8 @@
     const my = ++gen;
     mode = m; LD.setMode(m);
     while (my === gen) {
+      await LD.roundBreak();
+      if (my !== gen) return;
       clear();
       const task = nextFor(m);
       try { await task(); } catch (e) { console.error(e); card(h('div', { class: 'notice' }, h('p', {}, LD.t('desk.error', { error: e.message })))); await sleep(1500); }

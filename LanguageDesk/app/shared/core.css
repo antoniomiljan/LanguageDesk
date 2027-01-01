@@ -78,6 +78,10 @@ aside.panel { padding: 16px 18px; overflow-y: auto; }
 .lookbar b { color: var(--accent); font-weight: 600; }
 .lookbtn { position: absolute; left: 18px; bottom: 14px; opacity: .7; }
 .lookbtn:hover { opacity: 1; }
+.roundinfo { position: absolute; right: 22px; bottom: 18px; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.roundinfo[hidden] { display: none; }
+.rounddone h2 { margin: 6px 0 4px; }
+.rounddone .row.end { gap: 10px; }
 nav.modes { display: flex; gap: 4px; padding: 10px 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 nav.modes button { border: none; border-radius: 10px 10px 0 0; background: transparent; color: var(--dim); padding: 8px 14px 10px; }
 nav.modes button small { margin-left: 6px; font-size: 12px; opacity: .7; }
